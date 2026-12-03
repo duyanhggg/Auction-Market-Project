@@ -19,3 +19,4 @@ router.put('/profile', verifyToken, updateProfile);
 router.delete('/profile', verifyToken, deleteMyAccount);
 
 module.exports = router;
+

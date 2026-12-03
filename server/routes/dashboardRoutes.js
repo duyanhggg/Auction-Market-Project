@@ -12,3 +12,4 @@ router.get('/', getUserDashboard);
 router.put('/profile', updateProfile);
 
 module.exports = router;
+
