@@ -1,0 +1,22 @@
+const express = require('express');
+const router = express.Router();
+const {
+  getPendingProducts,
+  approveProduct,
+  deleteProductByAdmin,
+} = require('../controllers/adminController');
+const { verifyToken, verifyAdmin } = require('../middlewares/authMiddleware');
+
+// Bảo vệ tất cả các route bên dưới: phải đăng nhập + là Admin
+router.use(verifyToken, verifyAdmin);
+
+// GET /api/admin/pending — Lấy danh sách bài chờ duyệt
+router.get('/pending', getPendingProducts);
+
+// PATCH /api/admin/:id/approve — Duyệt bài
+router.patch('/:id/approve', approveProduct);
+
+// DELETE /api/admin/:id — Xóa bài vi phạm
+router.delete('/:id', deleteProductByAdmin);
+
+module.exports = router;

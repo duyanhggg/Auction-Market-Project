@@ -1,4 +1,4 @@
-const mongoose = request('mongoose');
+const mongoose = require('mongoose');
 
 const productSchema = new mongoose.Schema(
     {
@@ -9,11 +9,11 @@ const productSchema = new mongoose.Schema(
         },
 
         description : {
-            tyoe : String,
-            request: [true, 'Mô tả sản phẩm không được để trống'],
+            type : String,
+            required: [true, 'Mô tả sản phẩm không được để trống'],
         },
 
-        imgaeUrl: {
+        imageUrl: {
             type: String,
             default: '',
         },
@@ -56,11 +56,10 @@ const productSchema = new mongoose.Schema(
 }
 );
 
-productSchema.pre('save', function (next) {
-    if (!this.currentPrice == undefined || this.currentPrice == null) {
+productSchema.pre('save', function () {
+    if (this.currentPrice === undefined || this.currentPrice === null) {
         this.currentPrice = this.startingPrice;
-}
-next();
+    }
 });
 
 module.exports = mongoose.model('Product', productSchema);

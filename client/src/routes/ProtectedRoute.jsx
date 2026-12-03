@@ -1,7 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const ProtectedRoute = ({ adminOnly = false }) => {
+const ProtectedRoute = ({ adminOnly = false, children }) => {
   const { isAuthenticated, user, loading } = useAuth();
 
   if (loading) {
@@ -22,8 +22,8 @@ const ProtectedRoute = ({ adminOnly = false }) => {
     return <Navigate to="/" replace />;
   }
 
-  // Hợp lệ -> Cho phép đi tiếp vào trang bên trong (Trang Đăng bán, Trang Cá nhân...)
-  return <Outlet />;
+  // Hợp lệ -> Cho phép đi tiếp vào trang bên trong (hỗ trợ cả children và Outlet)
+  return children ? children : <Outlet />;
 };
 
 export default ProtectedRoute;
