@@ -1,22 +1,24 @@
-// client/src/components/Navbar.jsx
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+
 export default function Navbar() {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { token, user, logout } = useAuth();
+  const isLoggedIn = Boolean(token);
   const navigate = useNavigate();
-  const [menuOpen, setMenuOpen] = useState(false); // Trạng thái menu mobile
+  const [menuOpen, setMenuOpen] = useState(false);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
+
   return (
     <nav style={styles.nav}>
-      {/* Logo / Tên app */}
       <Link to="/" style={styles.logo}>
         🏷️ Đấu Giá Đồ Cũ
       </Link>
-      {/* Nút hamburger (Mobile) */}
+
       <button
         style={styles.hamburger}
         onClick={() => setMenuOpen(!menuOpen)}
@@ -24,13 +26,16 @@ export default function Navbar() {
       >
         ☰
       </button>
-      {/* Menu links */}
-      <div style={{ ...styles.menu, display: menuOpen ? 'flex' : undefined }}
-           className="nav-menu">
+
+      <div
+        style={{ ...styles.menu, display: menuOpen ? 'flex' : undefined }}
+        className="nav-menu"
+      >
         <Link to="/" style={styles.link} onClick={() => setMenuOpen(false)}>
           Trang chủ
         </Link>
-        {!isAuthenticated ? (
+
+        {!isLoggedIn ? (
           <>
             <Link to="/login" style={styles.link} onClick={() => setMenuOpen(false)}>
               Đăng nhập
@@ -47,7 +52,23 @@ export default function Navbar() {
             <Link to="/dashboard" style={styles.link} onClick={() => setMenuOpen(false)}>
               Tài khoản
             </Link>
-            <span style={styles.greeting}>Xin chào, <strong>{user?.fullName}</strong></span>
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin"
+                style={{
+                  ...styles.link,
+                  backgroundColor: '#7f1d1d',
+                  padding: '4px 10px',
+                  borderRadius: '4px',
+                }}
+                onClick={() => setMenuOpen(false)}
+              >
+                🛡️ Quản trị
+              </Link>
+            )}
+            <span style={styles.greeting}>
+              Xin chào, <strong>{user?.fullName}</strong>
+            </span>
             <button style={styles.logoutBtn} onClick={handleLogout}>
               Đăng xuất
             </button>
@@ -57,7 +78,7 @@ export default function Navbar() {
     </nav>
   );
 }
-// Inline styles đơn giản — có thể thay bằng Tailwind CSS
+
 const styles = {
   nav: {
     display: 'flex',
@@ -71,36 +92,18 @@ const styles = {
     top: 0,
     zIndex: 100,
   },
-  logo: {
-    color: '#fff',
-    textDecoration: 'none',
-    fontSize: '20px',
-    fontWeight: 'bold',
-  },
+  logo: { color: '#fff', textDecoration: 'none', fontSize: '20px', fontWeight: 'bold' },
   hamburger: {
-    display: 'none',           // Ẩn trên desktop
+    display: 'none',
     background: 'none',
     border: 'none',
     color: '#fff',
     fontSize: '24px',
     cursor: 'pointer',
-    // CSS media query cần viết trong index.css — xem ghi chú bên dưới
   },
-  menu: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '16px',
-    flexWrap: 'wrap',
-  },
-  link: {
-    color: '#fff',
-    textDecoration: 'none',
-    fontSize: '15px',
-  },
-  greeting: {
-    color: '#ffcdd2',
-    fontSize: '14px',
-  },
+  menu: { display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' },
+  link: { color: '#fff', textDecoration: 'none', fontSize: '15px' },
+  greeting: { color: '#ffcdd2', fontSize: '14px' },
   logoutBtn: {
     padding: '6px 14px',
     background: '#fff',

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const {
+  getProducts,
   createProduct,
   getProductById,
   updateProduct,
@@ -8,16 +9,19 @@ const {
 } = require('../controllers/productController');
 const { verifyToken } = require('../middlewares/authMiddleware');
 
-// GET /api/products/:id  — Công khai (ai cũng xem được)
+// GET /api/products — Lấy danh sách sản phẩm, tìm kiếm, lọc & phân trang (TV4)
+router.get('/', getProducts);
+
+// GET /api/products/:id — Lấy chi tiết một sản phẩm (TV2)
 router.get('/:id', getProductById);
 
-// POST /api/products  — Chỉ người bán (seller) mới được đăng sản phẩm
+// POST /api/products — Đăng bán sản phẩm mới (TV2)
 router.post('/', verifyToken, createProduct);
 
-// PUT /api/products/:id  — Chỉ người bán (seller) hoặc admin mới được sửa sản phẩm
+// PUT /api/products/:id — Sửa sản phẩm (TV2)
 router.put('/:id', verifyToken, updateProduct);
 
-// DELETE /api/products/:id  — Chỉ người bán (seller) hoặc admin mới được xóa sản phẩm
+// DELETE /api/products/:id — Xóa sản phẩm (TV2)
 router.delete('/:id', verifyToken, deleteProduct);
 
 module.exports = router;
