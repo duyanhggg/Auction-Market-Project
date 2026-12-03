@@ -4,6 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import CountdownTimer from '../components/CountdownTimer';
 
 const API_URL = 'http://localhost:5000/api';
+const SERVER_URL = 'http://localhost:5000';
+const getProductImageUrl = (product) => {
+  const image = product?.imageUrl || product?.imgaeUrl;
+  if (!image) return 'https://placehold.co/300x300?text=Do+Cu';
+  return image.startsWith('/uploads/') ? `${SERVER_URL}${image}` : image;
+};
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -213,7 +219,7 @@ const ProductDetail = () => {
         {/* Khối thông tin sản phẩm đồ cũ */}
         <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginBottom: '24px' }}>
           <img
-            src={product.imgaeUrl || product.imageUrl || 'https://placehold.co/300x300?text=Do+Cu'}
+            src={getProductImageUrl(product)}
             alt={product.name}
             style={{
               width: '260px',

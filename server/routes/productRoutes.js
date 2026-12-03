@@ -8,6 +8,7 @@ const {
   deleteProduct,
 } = require('../controllers/productController');
 const { verifyToken } = require('../middlewares/authMiddleware');
+const { uploadProductImage } = require('../middlewares/uploadMiddleware');
 
 // GET /api/products — Lấy danh sách sản phẩm, tìm kiếm, lọc & phân trang (TV4)
 router.get('/', getProducts);
@@ -16,7 +17,7 @@ router.get('/', getProducts);
 router.get('/:id', getProductById);
 
 // POST /api/products — Đăng bán sản phẩm mới (TV2)
-router.post('/', verifyToken, createProduct);
+router.post('/', verifyToken, uploadProductImage, createProduct);
 
 // PUT /api/products/:id — Sửa sản phẩm (TV2)
 router.put('/:id', verifyToken, updateProduct);

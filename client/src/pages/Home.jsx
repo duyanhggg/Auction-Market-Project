@@ -1,7 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useFilterStore } from '../store/filterStore';
 
 const API_URL = 'http://localhost:5000/api';
+const SERVER_URL = 'http://localhost:5000';
+const getImageUrl = (item) => {
+  const image = item.imageUrl || item.imgaeUrl;
+  if (!image) return 'https://placehold.co/400x260?text=Do+Cu';
+  return image.startsWith('/uploads/') ? `${SERVER_URL}${image}` : image;
+};
 
 function MiniCountdown({ endTime }) {
   const [label, setLabel] = useState('');
@@ -47,14 +54,24 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [searchInput, setSearchInput] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [status, setStatus] = useState('active');
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [sort, setSort] = useState('newest');
+  const {
+    searchInput,
+    searchQuery,
+    status,
+    minPrice,
+    maxPrice,
+    sort,
+    page,
+    setSearchInput,
+    setSearchQuery,
+    setStatus,
+    setMinPrice,
+    setMaxPrice,
+    setSort,
+    setPage,
+    resetFilters,
+  } = useFilterStore();
 
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
 
@@ -101,15 +118,7 @@ export default function Home() {
     setSearchQuery(searchInput);
   };
 
-  const handleResetFilters = () => {
-    setSearchInput('');
-    setSearchQuery('');
-    setStatus('active');
-    setMinPrice('');
-    setMaxPrice('');
-    setSort('newest');
-    setPage(1);
-  };
+  const handleResetFilters = () => resetFilters();
 
   const renderStatusBadge = (itemStatus) => {
     const map = {
@@ -260,7 +269,7 @@ export default function Home() {
                 <div key={item._id} style={styles.card}>
                   <Link to={`/products/${item._id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                     <img
-                      src={item.imageUrl || item.imgaeUrl || 'https://placehold.co/400x260?text=Do+Cu'}
+                      src={getImageUrl(item)}
                       alt={item.name}
                       onError={(e) => {
                         e.currentTarget.src = 'https://placehold.co/400x260?text=Do+Cu';

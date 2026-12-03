@@ -1,76 +1,55 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
   const { token, user, logout } = useAuth();
-  const isLoggedIn = Boolean(token);
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const closeMenu = () => setMenuOpen(false);
   const handleLogout = () => {
     logout();
+    closeMenu();
     navigate('/login');
   };
 
   return (
-    <nav style={styles.nav}>
-      <Link to="/" style={styles.logo}>
-        🏷️ Đấu Giá Đồ Cũ
+    <nav className="modern-navbar">
+      <Link to="/" className="modern-logo" onClick={closeMenu}>
+        <span className="modern-logo-mark">A</span>
+        <span>Đấu Giá Đồ Cũ</span>
       </Link>
 
       <button
-        style={styles.hamburger}
-        onClick={() => setMenuOpen(!menuOpen)}
-        aria-label="Toggle menu"
+        type="button"
+        className="modern-menu-toggle"
+        onClick={() => setMenuOpen((open) => !open)}
+        aria-label="Mở menu"
+        aria-expanded={menuOpen}
       >
-        ☰
+        <span />
+        <span />
+        <span />
       </button>
 
-      <div
-        style={{ ...styles.menu, display: menuOpen ? 'flex' : undefined }}
-        className="nav-menu"
-      >
-        <Link to="/" style={styles.link} onClick={() => setMenuOpen(false)}>
-          Trang chủ
-        </Link>
-
-        {!isLoggedIn ? (
+      <div className={`modern-nav-links ${menuOpen ? 'open' : ''}`}>
+        <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>
+        {!token ? (
           <>
-            <Link to="/login" style={styles.link} onClick={() => setMenuOpen(false)}>
-              Đăng nhập
-            </Link>
-            <Link to="/register" style={styles.link} onClick={() => setMenuOpen(false)}>
-              Đăng ký
-            </Link>
+            <NavLink to="/login" onClick={closeMenu}>Đăng nhập</NavLink>
+            <Link to="/register" className="modern-nav-primary" onClick={closeMenu}>Đăng ký</Link>
           </>
         ) : (
           <>
-            <Link to="/create-product" style={styles.link} onClick={() => setMenuOpen(false)}>
-              + Đăng bán
-            </Link>
-            <Link to="/dashboard" style={styles.link} onClick={() => setMenuOpen(false)}>
-              Tài khoản
-            </Link>
+            <NavLink to="/create-product" onClick={closeMenu}>Đăng bán</NavLink>
+            <NavLink to="/dashboard" onClick={closeMenu}>Tài khoản</NavLink>
             {user?.role === 'admin' && (
-              <Link
-                to="/admin"
-                style={{
-                  ...styles.link,
-                  backgroundColor: '#7f1d1d',
-                  padding: '4px 10px',
-                  borderRadius: '4px',
-                }}
-                onClick={() => setMenuOpen(false)}
-              >
-                🛡️ Quản trị
-              </Link>
+              <NavLink to="/admin" className="modern-admin-link" onClick={closeMenu}>Quản trị</NavLink>
             )}
-            <span style={styles.greeting}>
-              Xin chào, <strong>{user?.fullName}</strong>
-            </span>
-            <button style={styles.logoutBtn} onClick={handleLogout}>
-              Đăng xuất
+            <button type="button" className="modern-user" onClick={handleLogout} title="Đăng xuất">
+              <span>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</span>
+              <small>Đăng xuất</small>
             </button>
           </>
         )}
@@ -78,39 +57,3 @@ export default function Navbar() {
     </nav>
   );
 }
-
-const styles = {
-  nav: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    padding: '12px 24px',
-    backgroundColor: '#b71c1c',
-    color: '#fff',
-    position: 'sticky',
-    top: 0,
-    zIndex: 100,
-  },
-  logo: { color: '#fff', textDecoration: 'none', fontSize: '20px', fontWeight: 'bold' },
-  hamburger: {
-    display: 'none',
-    background: 'none',
-    border: 'none',
-    color: '#fff',
-    fontSize: '24px',
-    cursor: 'pointer',
-  },
-  menu: { display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' },
-  link: { color: '#fff', textDecoration: 'none', fontSize: '15px' },
-  greeting: { color: '#ffcdd2', fontSize: '14px' },
-  logoutBtn: {
-    padding: '6px 14px',
-    background: '#fff',
-    color: '#b71c1c',
-    border: 'none',
-    borderRadius: '4px',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-  },
-};

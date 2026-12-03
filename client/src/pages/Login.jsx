@@ -38,7 +38,7 @@ const Login = () => {
       }
 
       loginSuccess(data.user, data.token);
-      navigate('/profile');
+      navigate('/dashboard');
     } catch (err) {
       setError(err.message);
     } finally {

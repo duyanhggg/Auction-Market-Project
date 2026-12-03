@@ -98,18 +98,30 @@ const createProduct = async (req, res, next) => {
   try {
     const { name, description, imageUrl, imgaeUrl, startingPrice, bidStep, endTime } = req.body;
 
+    if (!name?.trim() || !description?.trim()) {
+      return next(new AppError('Tên và mô tả sản phẩm không được để trống', 400));
+    }
+    if (Number(startingPrice) < 0) {
+      return next(new AppError('Giá khởi điểm phải lớn hơn hoặc bằng 0', 400));
+    }
+    if (Number(bidStep) < 1000) {
+      return next(new AppError('Bước giá tối thiểu là 1.000 VNĐ', 400));
+    }
     if (!endTime || new Date(endTime) <= new Date()) {
       return next(new AppError('Thời gian kết thúc phải lớn hơn thời gian hiện tại', 400));
     }
 
     const sellerId = req.user._id || req.user.id || req.user.userId;
+    const uploadedImageUrl = req.file
+      ? `/uploads/products/${req.file.filename}`
+      : '';
 
     const product = await Product.create({
-      name,
-      description,
-      imageUrl: imageUrl || imgaeUrl || '',
-      startingPrice,
-      bidStep,
+      name: name.trim(),
+      description: description.trim(),
+      imageUrl: uploadedImageUrl || imageUrl || imgaeUrl || '',
+      startingPrice: Number(startingPrice),
+      bidStep: Number(bidStep),
       endTime,
       sellerId,
     });
@@ -230,4 +242,5 @@ module.exports = {
   getProductById,
   updateProduct,
   deleteProduct,
+  syncExpiredProducts,
 };

@@ -8,6 +8,7 @@ const {
   getAllUsers,
   updateUserRole,
   deleteUserAdmin,
+  closeProductEarly,
 } = require('../controllers/adminController');
 const { verifyToken, verifyAdmin } = require('../middlewares/authMiddleware');
 
@@ -17,6 +18,7 @@ router.use(verifyToken, verifyAdmin);
 router.get('/stats', getDashboardStats);
 router.get('/products', getAllProductsAdmin);
 router.patch('/products/:id/status', updateProductStatus);
+router.patch('/products/:id/close', closeProductEarly);
 router.delete('/products/:id', deleteProductAdmin);
 router.get('/users', getAllUsers);
 router.patch('/users/:id/role', updateUserRole);

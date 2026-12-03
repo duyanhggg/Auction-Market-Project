@@ -1,56 +1,73 @@
-// client/src/pages/CreateProduct.jsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function CreateProduct() {
-  const { token } = useAuth();     // Lấy JWT token để gửi lên API
+  const { token } = useAuth();
   const navigate = useNavigate();
-
-  // State lưu dữ liệu form
   const [form, setForm] = useState({
     name: '',
     description: '',
-    imageUrl: '',
     startingPrice: '',
     bidStep: '',
     endTime: '',
   });
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [minDateTime] = useState(() =>
+    new Date(Date.now() + 60000).toISOString().slice(0, 16)
+  );
 
-  // Cập nhật field khi người dùng gõ
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  useEffect(() => () => {
+    if (imagePreview) URL.revokeObjectURL(imagePreview);
+  }, [imagePreview]);
+
+  const handleChange = (event) => {
+    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   };
 
-  // Submit form
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      setError('Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP');
+      event.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Ảnh không được lớn hơn 5MB');
+      event.target.value = '';
+      return;
+    }
+
+    setError('');
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setLoading(true);
 
     try {
+      if (!imageFile) throw new Error('Vui lòng chọn ảnh sản phẩm');
+
+      const formData = new FormData();
+      Object.entries(form).forEach(([key, value]) => formData.append(key, value));
+      formData.append('image', imageFile);
+
       const response = await fetch('http://localhost:5000/api/products', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,   // Gửi token xác thực
-        },
-        body: JSON.stringify({
-          ...form,
-          startingPrice: Number(form.startingPrice),
-          bidStep: Number(form.bidStep),
-        }),
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
       });
-
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Đăng bán thất bại');
-      }
-
-      // Thành công → chuyển đến trang chi tiết sản phẩm vừa tạo
+      if (!response.ok) throw new Error(data.message || 'Đăng bán thất bại');
       navigate(`/products/${data.data._id}`);
     } catch (err) {
       setError(err.message);
@@ -59,155 +76,75 @@ export default function CreateProduct() {
     }
   };
 
-  // Tính giá trị min cho input datetime-local (không cho chọn thời gian quá khứ)
-  const minDateTime = new Date(Date.now() + 60000) // Tối thiểu 1 phút sau
-    .toISOString()
-    .slice(0, 16);
-
   return (
-    <div style={styles.container}>
-      <h2 style={styles.title}>📦 Đăng Bán Đồ Cũ</h2>
+    <div className="create-page">
+      <form onSubmit={handleSubmit} className="create-shell">
+        <header className="create-heading">
+          <span className="create-kicker">Đăng bán món đồ</span>
+          <h1>Tạo phiên đấu giá mới</h1>
+          <p>Điền đầy đủ thông tin để người mua dễ dàng đánh giá sản phẩm.</p>
+        </header>
 
-      {error && <p style={styles.error}>{error}</p>}
+        {error && <div className="error-msg create-error">{error}</div>}
 
-      <form onSubmit={handleSubmit} style={styles.form}>
-        {/* Tên sản phẩm */}
-        <label style={styles.label}>Tên sản phẩm *</label>
-        <input
-          style={styles.input}
-          type="text"
-          name="name"
-          placeholder="VD: Xe đạp cũ hiệu Giant"
-          value={form.name}
-          onChange={handleChange}
-          required
-        />
+        <div className="create-grid">
+          <section className="create-section">
+            <h2>Thông tin sản phẩm</h2>
+            <div className="form-field">
+              <label htmlFor="name">Tên sản phẩm *</label>
+              <input id="name" type="text" name="name" placeholder="Ví dụ: Xe đạp Giant Escape 2"
+                value={form.name} onChange={handleChange} maxLength={120} required />
+            </div>
 
-        {/* Mô tả */}
-        <label style={styles.label}>Mô tả tình trạng *</label>
-        <textarea
-          style={{ ...styles.input, height: '100px', resize: 'vertical' }}
-          name="description"
-          placeholder="Mô tả chi tiết tình trạng, năm sản xuất, lý do bán..."
-          value={form.description}
-          onChange={handleChange}
-          required
-        />
+            <div className="form-field">
+              <label htmlFor="description">Mô tả tình trạng *</label>
+              <textarea id="description" name="description" rows="6"
+                placeholder="Nêu tình trạng, chất liệu, năm sử dụng, phụ kiện đi kèm..."
+                value={form.description} onChange={handleChange} maxLength={2000} required />
+            </div>
 
-        {/* URL ảnh */}
-        <label style={styles.label}>Link ảnh sản phẩm</label>
-        <input
-          style={styles.input}
-          type="url"
-          name="imageUrl"
-          placeholder="https://example.com/anh-san-pham.jpg"
-          value={form.imageUrl}
-          onChange={handleChange}
-        />
+            <div className="field-row">
+              <div className="form-field">
+                <label htmlFor="startingPrice">Giá khởi điểm (VNĐ) *</label>
+                <input id="startingPrice" type="number" name="startingPrice" min="0" step="1000"
+                  placeholder="500000" value={form.startingPrice} onChange={handleChange} required />
+              </div>
+              <div className="form-field">
+                <label htmlFor="bidStep">Bước giá (VNĐ) *</label>
+                <input id="bidStep" type="number" name="bidStep" min="1000" step="1000"
+                  placeholder="50000" value={form.bidStep} onChange={handleChange} required />
+              </div>
+            </div>
 
-        {/* Giá khởi điểm và bước giá — 2 cột */}
-        <div style={styles.row}>
-          <div style={{ flex: 1 }}>
-            <label style={styles.label}>Giá khởi điểm (VNĐ) *</label>
-            <input
-              style={styles.input}
-              type="number"
-              name="startingPrice"
-              placeholder="VD: 500000"
-              min="0"
-              value={form.startingPrice}
-              onChange={handleChange}
-              required
-            />
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={styles.label}>Bước giá tối thiểu (VNĐ) *</label>
-            <input
-              style={styles.input}
-              type="number"
-              name="bidStep"
-              placeholder="VD: 50000"
-              min="1000"
-              value={form.bidStep}
-              onChange={handleChange}
-              required
-            />
-          </div>
+            <div className="form-field">
+              <label htmlFor="endTime">Thời gian kết thúc *</label>
+              <input id="endTime" type="datetime-local" name="endTime" min={minDateTime}
+                value={form.endTime} onChange={handleChange} required />
+            </div>
+          </section>
+
+          <aside className="create-section create-media">
+            <h2>Ảnh sản phẩm</h2>
+            <label className={`image-upload ${imagePreview ? 'has-preview' : ''}`}>
+              {imagePreview ? (
+                <img src={imagePreview} alt="Xem trước ảnh sản phẩm" />
+              ) : (
+                <span className="upload-placeholder">
+                  <span className="upload-icon" aria-hidden="true">+</span>
+                  <strong>Chọn ảnh từ thiết bị</strong>
+                  <small>JPG, JPEG, PNG hoặc WEBP - tối đa 5MB</small>
+                </span>
+              )}
+              <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handleImageChange} />
+            </label>
+          </aside>
         </div>
 
-        {/* Thời gian đóng phiên */}
-        <label style={styles.label}>Thời gian đóng phiên đấu giá *</label>
-        <input
-          style={styles.input}
-          type="datetime-local"
-          name="endTime"
-          min={minDateTime}
-          value={form.endTime}
-          onChange={handleChange}
-          required
-        />
-
-        <button type="submit" style={styles.button} disabled={loading}>
-          {loading ? 'Đang đăng...' : '🚀 Đăng bán ngay'}
+        <button type="submit" className="create-submit" disabled={loading}>
+          {loading ? 'Đang đăng sản phẩm...' : 'Đăng bán ngay'}
         </button>
       </form>
     </div>
   );
 }
-
-const styles = {
-  container: {
-    maxWidth: '640px',
-    margin: '40px auto',
-    padding: '32px',
-    backgroundColor: '#fff',
-    borderRadius: '8px',
-    boxShadow: '0 2px 12px rgba(0,0,0,0.1)',
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: '24px',
-    color: '#b71c1c',
-  },
-  form: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px',
-  },
-  row: {
-    display: 'flex',
-    gap: '16px',
-  },
-  label: {
-    fontSize: '14px',
-    fontWeight: '600',
-    color: '#333',
-    marginTop: '8px',
-  },
-  input: {
-    width: '100%',
-    padding: '10px 12px',
-    border: '1px solid #ccc',
-    borderRadius: '6px',
-    fontSize: '14px',
-    boxSizing: 'border-box',
-  },
-  button: {
-    marginTop: '16px',
-    padding: '12px',
-    backgroundColor: '#b71c1c',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    fontSize: '16px',
-    fontWeight: 'bold',
-    cursor: 'pointer',
-  },
-  error: {
-    color: '#b71c1c',
-    backgroundColor: '#ffebee',
-    padding: '10px',
-    borderRadius: '4px',
-    marginBottom: '12px',
-  },
-};

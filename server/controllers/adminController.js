@@ -6,14 +6,21 @@ const { AppError } = require('../middlewares/errorMiddleware');
 // [GET] /api/admin/stats — Thống kê tổng quan hệ thống
 const getDashboardStats = async (req, res, next) => {
   try {
-    const [totalUsers, totalProducts, activeProducts, pendingProducts, totalBids] =
+    const [totalUsers, totalProducts, activeProducts, soldProducts, pendingProducts, totalBids] =
       await Promise.all([
         User.countDocuments(),
         Product.countDocuments(),
         Product.countDocuments({ status: 'active' }),
+        Product.countDocuments({ status: 'sold' }),
         Product.countDocuments({ status: 'pending' }),
         Bid.countDocuments(),
       ]);
+
+    const soldProductsList = await Product.find({ status: 'sold' }).select('currentPrice');
+    const totalRevenue = soldProductsList.reduce(
+      (sum, product) => sum + (product.currentPrice || 0),
+      0
+    );
 
     res.status(200).json({
       success: true,
@@ -21,8 +28,10 @@ const getDashboardStats = async (req, res, next) => {
         totalUsers,
         totalProducts,
         activeProducts,
+        soldProducts,
         pendingProducts,
         totalBids,
+        totalRevenue,
       },
     });
   } catch (error) {
@@ -56,6 +65,9 @@ const getAllProductsAdmin = async (req, res, next) => {
 const updateProductStatus = async (req, res, next) => {
   try {
     const { status } = req.body;
+    if (!['pending', 'active', 'sold', 'expired'].includes(status)) {
+      return next(new AppError('Trạng thái sản phẩm không hợp lệ', 400));
+    }
     const product = await Product.findById(req.params.id);
     if (!product) {
       return next(new AppError('Không tìm thấy sản phẩm', 404));
@@ -68,6 +80,36 @@ const updateProductStatus = async (req, res, next) => {
       success: true,
       message: 'Cập nhật trạng thái sản phẩm thành công!',
       data: product,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// [PATCH] /api/admin/products/:id/close — Admin đóng phiên sớm
+const closeProductEarly = async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return next(new AppError('Không tìm thấy sản phẩm', 404));
+    }
+    if (product.status !== 'active') {
+      return next(new AppError('Chỉ có thể đóng phiên đang đấu giá', 400));
+    }
+
+    const highestBid = await Bid.findOne({ productId: product._id })
+      .sort({ bidAmount: -1, createdAt: -1 })
+      .populate('bidderId', 'fullName email');
+
+    product.status = highestBid ? 'sold' : 'expired';
+    await product.save();
+
+    res.status(200).json({
+      success: true,
+      message: highestBid
+        ? `Đã đóng phiên. Người dẫn đầu ${highestBid.bidderId?.fullName || 'người dùng'} thắng với ${highestBid.bidAmount.toLocaleString('vi-VN')}đ.`
+        : 'Đã đóng phiên. Sản phẩm không có lượt đấu giá nên chuyển sang trạng thái hết hạn.',
+      data: { product, winnerBid: highestBid },
     });
   } catch (error) {
     next(error);
@@ -154,4 +196,5 @@ module.exports = {
   getAllUsers,
   updateUserRole,
   deleteUserAdmin,
+  closeProductEarly,
 };
