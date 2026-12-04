@@ -87,3 +87,23 @@ npm run dev
 ## 6. Tài khoản và dữ liệu dùng thử
 - Tạo tài khoản người dùng bằng màn hình đăng ký.
 - Tài khoản admin do quản trị viên hệ thống cấp bằng API hoặc nâng quyền trong trang Admin.
+
+## 7. Deploy lên Vercel
+Deploy frontend và backend thành hai project riêng từ cùng GitHub repository:
+
+### Frontend
+1. Tạo project mới trong Vercel và chọn repository này.
+2. Đặt **Root Directory** là `client`; Vercel tự nhận Vite.
+3. Thêm biến môi trường `VITE_API_URL` bằng URL deployment backend, ví dụ `https://auction-api.vercel.app` (không thêm `/api`).
+4. Deploy. `client/vercel.json` đã cấu hình fallback cho React Router.
+
+### Backend
+1. Tạo project Vercel thứ hai từ cùng repository; đặt **Root Directory** là `server`.
+2. Vercel nhận diện Express từ `src/index.js`; API sẽ được phục vụ từ deployment backend.
+3. Thêm biến môi trường `MONGO_URI` (MongoDB Atlas URI), `JWT_SECRET` (secret ngẫu nhiên đủ mạnh), `CRON_SECRET` (chuỗi ngẫu nhiên riêng cho cron) và `BLOB_READ_WRITE_TOKEN`.
+4. Trong MongoDB Atlas, cho phép network access từ Vercel và cấp database user quyền đọc/ghi.
+5. Tạo Vercel Blob store trong project backend để cấp `BLOB_READ_WRITE_TOKEN`. Ảnh tải lên được lưu bền vững ở Blob; kích thước tối đa hiện tại là 4MB.
+6. Deploy backend, sau đó cập nhật `VITE_API_URL` của project frontend bằng URL backend thật và redeploy frontend.
+
+Không commit `.env` hay đưa secret vào biến `VITE_*`; các biến `VITE_*` được nhúng vào mã frontend công khai.
+Vercel Hobby chỉ cho cron chạy mỗi ngày một lần; các phiên quá hạn cũng được đồng bộ khi có yêu cầu tải danh sách sản phẩm. Muốn cron chạy thường xuyên hơn thì cần gói hỗ trợ lịch chạy theo phút.

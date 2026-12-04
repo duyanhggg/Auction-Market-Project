@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { API_URL } from '../lib/api';
 
 export default function CreateProduct() {
   const { token } = useAuth();
@@ -38,8 +39,8 @@ export default function CreateProduct() {
       event.target.value = '';
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Ảnh không được lớn hơn 5MB');
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Ảnh không được lớn hơn 4MB');
       event.target.value = '';
       return;
     }
@@ -61,7 +62,7 @@ export default function CreateProduct() {
       Object.entries(form).forEach(([key, value]) => formData.append(key, value));
       formData.append('image', imageFile);
 
-      const response = await fetch('http://localhost:5000/api/products', {
+      const response = await fetch(`${API_URL}/products`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
@@ -132,7 +133,7 @@ export default function CreateProduct() {
                 <span className="upload-placeholder">
                   <span className="upload-icon" aria-hidden="true">+</span>
                   <strong>Chọn ảnh từ thiết bị</strong>
-                  <small>JPG, JPEG, PNG hoặc WEBP - tối đa 5MB</small>
+                  <small>JPG, JPEG, PNG hoặc WEBP - tối đa 4MB</small>
                 </span>
               )}
               <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-
-const API_URL = 'http://localhost:5000/api';
+import { API_URL } from '../lib/api';
 
 export default function Dashboard() {
   const { user, token, updateUserContext, logout } = useAuth();

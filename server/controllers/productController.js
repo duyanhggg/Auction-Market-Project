@@ -112,9 +112,7 @@ const createProduct = async (req, res, next) => {
     }
 
     const sellerId = req.user._id || req.user.id || req.user.userId;
-    const uploadedImageUrl = req.file
-      ? `/uploads/products/${req.file.filename}`
-      : '';
+    const uploadedImageUrl = req.file?.url || '';
 
     const product = await Product.create({
       name: name.trim(),

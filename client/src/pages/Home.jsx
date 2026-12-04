@@ -1,14 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useFilterStore } from '../store/filterStore';
+import { API_URL, getProductImageUrl } from '../lib/api';
 
-const API_URL = 'http://localhost:5000/api';
-const SERVER_URL = 'http://localhost:5000';
-const getImageUrl = (item) => {
-  const image = item.imageUrl || item.imgaeUrl;
-  if (!image) return 'https://placehold.co/400x260?text=Do+Cu';
-  return image.startsWith('/uploads/') ? `${SERVER_URL}${image}` : image;
-};
 
 function MiniCountdown({ endTime }) {
   const [label, setLabel] = useState('');
@@ -269,7 +263,7 @@ export default function Home() {
                 <div key={item._id} style={styles.card}>
                   <Link to={`/products/${item._id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
                     <img
-                      src={getImageUrl(item)}
+                      src={getProductImageUrl(item)}
                       alt={item.name}
                       onError={(e) => {
                         e.currentTarget.src = 'https://placehold.co/400x260?text=Do+Cu';

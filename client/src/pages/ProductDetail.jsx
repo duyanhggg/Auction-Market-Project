@@ -2,14 +2,8 @@ import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import CountdownTimer from '../components/CountdownTimer';
+import { API_URL, getProductImageUrl } from '../lib/api';
 
-const API_URL = 'http://localhost:5000/api';
-const SERVER_URL = 'http://localhost:5000';
-const getProductImageUrl = (product) => {
-  const image = product?.imageUrl || product?.imgaeUrl;
-  if (!image) return 'https://placehold.co/300x300?text=Do+Cu';
-  return image.startsWith('/uploads/') ? `${SERVER_URL}${image}` : image;
-};
 
 const ProductDetail = () => {
   const { id } = useParams();
@@ -219,7 +213,7 @@ const ProductDetail = () => {
         {/* Khối thông tin sản phẩm đồ cũ */}
         <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginBottom: '24px' }}>
           <img
-            src={getProductImageUrl(product)}
+            src={getProductImageUrl(product, 'https://placehold.co/300x300?text=Do+Cu')}
             alt={product.name}
             style={{
               width: '260px',

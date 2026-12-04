@@ -1,15 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { API_URL, getProductImageUrl } from '../lib/api';
 
-const API_URL = 'http://localhost:5000/api/admin';
-const SERVER_URL = 'http://localhost:5000';
-
-const getImageUrl = (product) => {
-  const image = product.imageUrl || product.imgaeUrl;
-  if (!image) return 'https://placehold.co/160x120?text=San+pham';
-  return image.startsWith('/uploads/') ? `${SERVER_URL}${image}` : image;
-};
+const ADMIN_URL = `${API_URL}/admin`;
 
 export default function AdminDashboard() {
   const { user, token } = useAuth();
@@ -34,9 +28,9 @@ export default function AdminDashboard() {
       setError('');
 
       const [statsRes, productRes, userRes] = await Promise.all([
-        fetch(`${API_URL}/stats`, { headers: authHeaders }),
-        fetch(`${API_URL}/products?status=${productFilter}`, { headers: authHeaders }),
-        fetch(`${API_URL}/users`, { headers: authHeaders }),
+        fetch(`${ADMIN_URL}/stats`, { headers: authHeaders }),
+        fetch(`${ADMIN_URL}/products?status=${productFilter}`, { headers: authHeaders }),
+        fetch(`${ADMIN_URL}/users`, { headers: authHeaders }),
       ]);
 
       const [statsJson, productJson, userJson] = await Promise.all([
@@ -82,8 +76,8 @@ export default function AdminDashboard() {
 
     try {
       const url = action === 'close'
-        ? `${API_URL}/products/${product._id}/close`
-        : `${API_URL}/products/${product._id}/status`;
+        ? `${ADMIN_URL}/products/${product._id}/close`
+        : `${ADMIN_URL}/products/${product._id}/status`;
       const response = await fetch(url, {
         method: 'PATCH',
         headers: authHeaders,
@@ -108,7 +102,7 @@ export default function AdminDashboard() {
     setError('');
 
     try {
-      const response = await fetch(`${API_URL}/products/${product._id}`, {
+      const response = await fetch(`${ADMIN_URL}/products/${product._id}`, {
         method: 'DELETE',
         headers: authHeaders,
       });
@@ -131,7 +125,7 @@ export default function AdminDashboard() {
     setMessage('');
     setError('');
     try {
-      const response = await fetch(`${API_URL}/users/${targetUser._id}/role`, {
+      const response = await fetch(`${ADMIN_URL}/users/${targetUser._id}/role`, {
         method: 'PATCH',
         headers: authHeaders,
         body: JSON.stringify({ role: nextRole }),
@@ -153,7 +147,7 @@ export default function AdminDashboard() {
     setMessage('');
     setError('');
     try {
-      const response = await fetch(`${API_URL}/users/${targetUser._id}`, {
+      const response = await fetch(`${ADMIN_URL}/users/${targetUser._id}`, {
         method: 'DELETE',
         headers: authHeaders,
       });
@@ -250,7 +244,7 @@ export default function AdminDashboard() {
                 return (
                   <article className="admin-product-row" key={product._id}>
                     <Link className="admin-product-image" to={`/products/${product._id}`}>
-                      <img src={getImageUrl(product)} alt={product.name} />
+                      <img src={getProductImageUrl(product, 'https://placehold.co/160x120?text=San+pham')} alt={product.name} />
                     </Link>
                     <div className="admin-product-info">
                       <div className="admin-product-title">
