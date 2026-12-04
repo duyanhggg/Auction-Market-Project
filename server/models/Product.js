@@ -18,6 +18,13 @@ const productSchema = new mongoose.Schema(
             default: '',
         },
 
+        categoryId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Category',
+            default: null,
+            index: true,
+        },
+
         startingPrice: {
             type: Number,
             required: [true, 'Giá khởi điểm không được để trống'],
@@ -26,6 +33,13 @@ const productSchema = new mongoose.Schema(
 
         currentPrice: {
             type: Number,
+        },
+
+        // Giá thị trường tham khảo, dùng để tính mức tiết kiệm cho mục "Giá tốt"
+        marketPrice: {
+            type: Number,
+            min: [0, 'Giá thị trường phải lớn hơn hoặc bằng 0'],
+            default: 0,
         },
 
         bidStep: {

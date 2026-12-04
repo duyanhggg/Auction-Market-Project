@@ -1,6 +1,9 @@
 const { AppError } = require('../middlewares/errorMiddleware');
+const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Bid = require('../models/Bid');
+const Category = require('../models/Category');
+const { ensureDefaultCategories } = require('./categoryController');
 
 // Thoát ký tự đặc biệt khi tìm kiếm Regex để tránh lỗi cú pháp
 const escapeRegex = (text) => text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
@@ -28,6 +31,8 @@ const getProducts = async (req, res, next) => {
     const {
       search = '',
       status = 'active',
+      category = '',
+      dealsOnly = 'false',
       minPrice,
       maxPrice,
       sort = 'newest',
@@ -44,7 +49,17 @@ const getProducts = async (req, res, next) => {
       query.status = { $in: ['active', 'sold', 'expired'] };
     }
 
-    // 2. Tìm kiếm theo tên hoặc mô tả sản phẩm
+    // 2. Lọc theo danh mục (nhận cả id lẫn slug)
+    if (category && category !== 'all') {
+      if (mongoose.isValidObjectId(category)) {
+        query.categoryId = category;
+      } else {
+        const categoryDoc = await Category.findOne({ slug: category }).select('_id');
+        query.categoryId = categoryDoc ? categoryDoc._id : { $in: [] };
+      }
+    }
+
+    // 3. Tìm kiếm theo tên hoặc mô tả sản phẩm
     if (search.trim()) {
       const safeKeyword = escapeRegex(search.trim());
       query.$or = [
@@ -53,7 +68,17 @@ const getProducts = async (req, res, next) => {
       ];
     }
 
-    // 3. Lọc theo khoảng giá hiện tại
+    // 4. Chỉ lấy các sản phẩm đang có giá tốt hơn giá thị trường
+    if (dealsOnly === 'true') {
+      query.$expr = {
+        $gt: [
+          { $ifNull: ['$marketPrice', 0] },
+          { $ifNull: ['$currentPrice', '$startingPrice'] },
+        ],
+      };
+    }
+
+    // 5. Lọc theo khoảng giá hiện tại
     if (minPrice !== undefined && minPrice !== '' && !Number.isNaN(Number(minPrice))) {
       query.currentPrice = { ...query.currentPrice, $gte: Number(minPrice) };
     }
@@ -61,7 +86,7 @@ const getProducts = async (req, res, next) => {
       query.currentPrice = { ...query.currentPrice, $lte: Number(maxPrice) };
     }
 
-    // 4. Sắp xếp
+    // 6. Sắp xếp
     let sortOption = { createdAt: -1 };
     if (sort === 'endingSoon') sortOption = { endTime: 1 };
     if (sort === 'priceAsc') sortOption = { currentPrice: 1 };
@@ -74,6 +99,7 @@ const getProducts = async (req, res, next) => {
     const [products, total] = await Promise.all([
       Product.find(query)
         .populate('sellerId', 'fullName email')
+        .populate('categoryId', 'name slug icon')
         .sort(sortOption)
         .skip(skip)
         .limit(limitNum),
@@ -93,10 +119,62 @@ const getProducts = async (req, res, next) => {
   }
 };
 
+// [GET] /api/products/deals — Gợi ý "Giá tốt": sản phẩm đang mở có mức tiết kiệm cao nhất
+const getDeals = async (req, res, next) => {
+  try {
+    await syncExpiredProducts();
+
+    const limitNum = Math.min(24, Math.max(1, Number(req.query.limit) || 8));
+
+    const products = await Product.find({ status: 'active' })
+      .populate('sellerId', 'fullName')
+      .populate('categoryId', 'name slug icon')
+      .lean();
+
+    const scored = products.map((product) => {
+      const currentPrice = product.currentPrice ?? product.startingPrice ?? 0;
+      const marketPrice = product.marketPrice || 0;
+      const discountPercent =
+        marketPrice > currentPrice && currentPrice > 0
+          ? Math.round((1 - currentPrice / marketPrice) * 100)
+          : 0;
+
+      return {
+        ...product,
+        discountPercent,
+        savings: discountPercent > 0 ? marketPrice - currentPrice : 0,
+      };
+    });
+
+    scored.sort((a, b) => {
+      if (b.discountPercent !== a.discountPercent) return b.discountPercent - a.discountPercent;
+      return (a.currentPrice ?? a.startingPrice ?? 0) - (b.currentPrice ?? b.startingPrice ?? 0);
+    });
+
+    res.status(200).json({
+      success: true,
+      count: scored.slice(0, limitNum).length,
+      data: scored.slice(0, limitNum),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // [POST] /api/products — Đăng bán sản phẩm mới (TV2)
 const createProduct = async (req, res, next) => {
   try {
-    const { name, description, imageUrl, imgaeUrl, startingPrice, bidStep, endTime } = req.body;
+    const {
+      name,
+      description,
+      imageUrl,
+      imgaeUrl,
+      categoryId,
+      startingPrice,
+      marketPrice,
+      bidStep,
+      endTime,
+    } = req.body;
 
     if (!name?.trim() || !description?.trim()) {
       return next(new AppError('Tên và mô tả sản phẩm không được để trống', 400));
@@ -111,6 +189,26 @@ const createProduct = async (req, res, next) => {
       return next(new AppError('Thời gian kết thúc phải lớn hơn thời gian hiện tại', 400));
     }
 
+    // Danh mục: bắt buộc hợp lệ nếu có gửi lên, ngược lại xếp vào "Khác"
+    let categoryDoc = null;
+    if (categoryId) {
+      if (!mongoose.isValidObjectId(categoryId)) {
+        return next(new AppError('Danh mục không hợp lệ', 400));
+      }
+      categoryDoc = await Category.findById(categoryId);
+      if (!categoryDoc) {
+        return next(new AppError('Danh mục không tồn tại', 400));
+      }
+    } else {
+      await ensureDefaultCategories();
+      categoryDoc = await Category.findOne({ slug: 'khac' });
+    }
+
+    const normalizedMarketPrice = Number(marketPrice) || 0;
+    if (normalizedMarketPrice > 0 && normalizedMarketPrice < Number(startingPrice)) {
+      return next(new AppError('Giá thị trường phải lớn hơn hoặc bằng giá khởi điểm', 400));
+    }
+
     const sellerId = req.user._id || req.user.id || req.user.userId;
     const uploadedImageUrl = req.file?.url || '';
 
@@ -118,7 +216,9 @@ const createProduct = async (req, res, next) => {
       name: name.trim(),
       description: description.trim(),
       imageUrl: uploadedImageUrl || imageUrl || imgaeUrl || '',
+      categoryId: categoryDoc?._id || null,
       startingPrice: Number(startingPrice),
+      marketPrice: normalizedMarketPrice,
       bidStep: Number(bidStep),
       endTime,
       sellerId,
@@ -137,10 +237,9 @@ const createProduct = async (req, res, next) => {
 // [GET] /api/products/:id — Lấy chi tiết 1 sản phẩm (TV2)
 const getProductById = async (req, res, next) => {
   try {
-    const product = await Product.findById(req.params.id).populate(
-      'sellerId',
-      'fullName email phone'
-    );
+    const product = await Product.findById(req.params.id)
+      .populate('sellerId', 'fullName email phone')
+      .populate('categoryId', 'name slug icon description');
 
     if (!product) {
       return next(new AppError('Không tìm thấy sản phẩm', 404));
@@ -188,11 +287,39 @@ const updateProduct = async (req, res, next) => {
       delete updatePayload.currentPrice;
     }
 
+    if (updatePayload.categoryId === '' || updatePayload.categoryId === null) {
+      updatePayload.categoryId = null;
+    } else if (updatePayload.categoryId !== undefined) {
+      if (!mongoose.isValidObjectId(updatePayload.categoryId)) {
+        return next(new AppError('Danh mục không hợp lệ', 400));
+      }
+      const categoryExists = await Category.exists({ _id: updatePayload.categoryId });
+      if (!categoryExists) {
+        return next(new AppError('Danh mục không tồn tại', 400));
+      }
+    }
+
+    if (updatePayload.marketPrice !== undefined) {
+      const normalizedMarketPrice = Number(updatePayload.marketPrice) || 0;
+      const effectiveStartingPrice =
+        updatePayload.startingPrice !== undefined
+          ? Number(updatePayload.startingPrice)
+          : product.startingPrice;
+      if (normalizedMarketPrice > 0 && normalizedMarketPrice < effectiveStartingPrice) {
+        return next(
+          new AppError('Giá thị trường phải lớn hơn hoặc bằng giá khởi điểm', 400)
+        );
+      }
+      updatePayload.marketPrice = normalizedMarketPrice;
+    }
+
     const updatedProduct = await Product.findByIdAndUpdate(
       req.params.id,
       updatePayload,
       { new: true, runValidators: true }
-    );
+    )
+      .populate('sellerId', 'fullName email')
+      .populate('categoryId', 'name slug icon');
 
     res.status(200).json({
       success: true,
@@ -236,6 +363,7 @@ const deleteProduct = async (req, res, next) => {
 
 module.exports = {
   getProducts,
+  getDeals,
   createProduct,
   getProductById,
   updateProduct,

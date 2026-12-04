@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getProducts,
+  getDeals,
   createProduct,
   getProductById,
   updateProduct,
@@ -12,6 +13,9 @@ const { uploadProductImage } = require('../middlewares/uploadMiddleware');
 
 // GET /api/products — Lấy danh sách sản phẩm, tìm kiếm, lọc & phân trang (TV4)
 router.get('/', getProducts);
+
+// GET /api/products/deals — Danh sách sản phẩm "Giá tốt" (phải đặt trước /:id)
+router.get('/deals', getDeals);
 
 // GET /api/products/:id — Lấy chi tiết một sản phẩm (TV2)
 router.get('/:id', getProductById);

@@ -10,7 +10,7 @@ Bài tập lớn cuối kỳ - Học viện Công nghệ Bưu chính Viễn thô
   - `React Context API` (`AuthContext.jsx`): Quản lý trạng thái đăng nhập và thông tin người dùng.
   - `Zustand` (`store/filterStore.js`): Quản lý bộ lọc và phân trang trang chủ.
 - **Backend**: Node.js, Express.js, thiết kế REST API đúng HTTP method, mã trạng thái chuẩn và có middleware xử lý lỗi tập trung (`authErrorMiddleware.js`).
-- **Cơ sở dữ liệu**: MongoDB & Mongoose gồm 4 collections có quan hệ tham chiếu (`ref`): `User`, `Category`, `Auction`, `Bid`.
+- **Cơ sở dữ liệu**: MongoDB & Mongoose gồm 4 collections có quan hệ tham chiếu (`ref`): `User`, `Category`, `Product`, `Bid`.
 - **Nâng cao**: Xác thực bằng `JWT`, mã hóa mật khẩu với `bcryptjs`, phân quyền người dùng (`user` / `admin`).
 
 ## 3. Phân công công việc theo chức năng (Khớp lịch sử Commit Git)
@@ -33,12 +33,14 @@ Mỗi thành viên phụ trách trọn vẹn một chức năng từ **Giao di�
 - `POST /api/auth/forgot-password` và `POST /api/auth/reset-password` : Gửi mã và đặt lại mật khẩu
 - `GET /api/auth/me` : Xem thông tin người dùng hiện tại
 - `PUT /api/auth/profile` và `DELETE /api/auth/profile` : Cập nhật hoặc xóa tài khoản
-### Chức năng 2: Tin đăng Đấu giá (`/api/auctions` - Vũ Duy Anh)
-- `GET /api/auctions` : Lấy danh sách sản phẩm (hỗ trợ lọc theo danh mục & từ khóa)
-- `GET /api/auctions/:id` : Xem chi tiết 1 sản phẩm đấu giá
-- `POST /api/auctions` : Đăng tin đấu giá đồ cũ mới (Thêm)
-- `PUT /api/auctions/:id` : Chỉnh sửa thông tin bài đăng (Sửa)
-- `DELETE /api/auctions/:id` : Xóa bài đăng đấu giá (Xóa)
+### Chức năng 2: Tin đăng Đấu giá & Danh mục (`/api/products`, `/api/categories` - Vũ Duy Anh)
+- `GET /api/products` : Lấy danh sách sản phẩm (tìm kiếm, lọc theo danh mục/khoảng giá, sắp xếp, phân trang)
+- `GET /api/products/deals` : Gợi ý các sản phẩm "Giá tốt" (chênh lệch cao so với giá thị trường)
+- `GET /api/products/:id` : Xem chi tiết 1 sản phẩm đấu giá
+- `POST /api/products` : Đăng tin đấu giá đồ cũ mới (Thêm)
+- `PUT /api/products/:id` : Chỉnh sửa thông tin bài đăng (Sửa)
+- `DELETE /api/products/:id` : Xóa bài đăng đấu giá (Xóa)
+- `GET /api/categories` : Danh sách danh mục kèm số lượng sản phẩm đang đấu giá
 ### Chức năng 3: Đặt giá (`/api/bids` - Ngô Quốc Việt)
 - `GET /api/bids/auction/:auctionId` : Xem lịch sử trả giá của sản phẩm
 - `POST /api/bids` : Đặt mức giá mới cao hơn giá hiện tại + bước giá (Thêm)
