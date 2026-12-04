@@ -455,6 +455,34 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   text-align: center;
 }
 
+.auth-description {
+  margin-bottom: 16px;
+  color: #64748b;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.auth-secondary-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 11px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  background: #fff;
+  color: #991b1b;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-secondary-button:hover {
+  background: #fff7f7;
+}
+
+.auth-secondary-button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
 .role-badge {
   display: inline-block;
   padding: 3px 10px;

@@ -8,6 +8,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     fullName: user?.fullName || '',
+    username: user?.username || '',
     phone: user?.phone || '',
     address: user?.address || '',
   });
@@ -47,7 +48,10 @@ export default function Dashboard() {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          username: formData.username.trim() || undefined,
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || 'Cập nhật thất bại');
@@ -101,6 +105,18 @@ export default function Dashboard() {
             <div className="form-field">
               <label>Email</label>
               <input type="email" value={user?.email || ''} disabled />
+            </div>
+            <div className="form-field">
+              <label htmlFor="username">Tên đăng nhập</label>
+              <input
+                id="username"
+                value={formData.username}
+                minLength={3}
+                maxLength={30}
+                pattern="[A-Za-z0-9_]+"
+                title="Chỉ dùng chữ cái, số và dấu gạch dưới"
+                onChange={(event) => setFormData({ ...formData, username: event.target.value })}
+              />
             </div>
             <div className="form-field">
               <label htmlFor="fullName">Họ và tên</label>

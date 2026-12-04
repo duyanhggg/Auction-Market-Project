@@ -26,11 +26,13 @@ Mỗi thành viên phụ trách trọn vẹn một chức năng từ **Giao di�
 ---
 ## 4. Danh sách REST API chính
 ### Chức năng 1: Người dùng & Xác thực (`/api/users` - Trần Anh Tú)
-- `POST /api/users/register` : Đăng ký tài khoản mới (Thêm)
-- `POST /api/users/login` : Đăng nhập và nhận JWT Token
-- `GET /api/users/profile` : Xem thông tin hồ sơ cá nhân (Đọc)
-- `PUT /api/users/profile` : Cập nhật thông tin cá nhân & mật khẩu (Sửa)
-- `DELETE /api/users/profile` : Xóa tài khoản cá nhân (Xóa)
+- `POST /api/auth/register` : Đăng ký và gửi mã xác thực email
+- `POST /api/auth/verify-email` : Xác thực email bằng mã 6 chữ số
+- `POST /api/auth/resend-verification` : Gửi lại mã xác thực email
+- `POST /api/auth/login` : Đăng nhập bằng tên đăng nhập hoặc email
+- `POST /api/auth/forgot-password` và `POST /api/auth/reset-password` : Gửi mã và đặt lại mật khẩu
+- `GET /api/auth/me` : Xem thông tin người dùng hiện tại
+- `PUT /api/auth/profile` và `DELETE /api/auth/profile` : Cập nhật hoặc xóa tài khoản
 ### Chức năng 2: Tin đăng Đấu giá (`/api/auctions` - Vũ Duy Anh)
 - `GET /api/auctions` : Lấy danh sách sản phẩm (hỗ trợ lọc theo danh mục & từ khóa)
 - `GET /api/auctions/:id` : Xem chi tiết 1 sản phẩm đấu giá
@@ -65,8 +67,12 @@ npm install
 ```env
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/chodocu_ptit
-JWT_SECRET=ptit_chodocu_secret_key_2026
+JWT_SECRET=replace-with-a-long-random-secret
+JWT_EXPIRES_IN=7d
+GMAIL_USER=your-account@gmail.com
+GMAIL_APP_PASSWORD=your-google-app-password
 ```
+Có thể sao chép `server/.env.example` thành `server/.env`. Để gửi email, bật xác minh 2 bước cho Google Account rồi tạo **App Password**; không dùng mật khẩu Gmail thông thường và không commit App Password. Khi chạy trên Vercel, thêm `GMAIL_USER` và `GMAIL_APP_PASSWORD` vào Environment Variables của project backend.
 3. Chạy server Backend:
 ```bash
 npm run dev
@@ -100,7 +106,7 @@ Deploy frontend và backend thành hai project riêng từ cùng GitHub reposito
 ### Backend
 1. Tạo project Vercel thứ hai từ cùng repository; đặt **Root Directory** là `server`.
 2. Vercel nhận diện Express từ `src/index.js`; API sẽ được phục vụ từ deployment backend.
-3. Thêm biến môi trường `MONGO_URI` (MongoDB Atlas URI), `JWT_SECRET` (secret ngẫu nhiên đủ mạnh), `CRON_SECRET` (chuỗi ngẫu nhiên riêng cho cron) và `BLOB_READ_WRITE_TOKEN`.
+3. Thêm biến môi trường `MONGO_URI` (MongoDB Atlas URI), `JWT_SECRET` (secret ngẫu nhiên đủ mạnh), `CRON_SECRET` (chuỗi ngẫu nhiên riêng cho cron), `BLOB_READ_WRITE_TOKEN`, `GMAIL_USER` và `GMAIL_APP_PASSWORD`.
 4. Trong MongoDB Atlas, cho phép network access từ Vercel và cấp database user quyền đọc/ghi.
 5. Tạo Vercel Blob store trong project backend để cấp `BLOB_READ_WRITE_TOKEN`. Ảnh tải lên được lưu bền vững ở Blob; kích thước tối đa hiện tại là 4MB.
 6. Deploy backend, sau đó cập nhật `VITE_API_URL` của project frontend bằng URL backend thật và redeploy frontend.
