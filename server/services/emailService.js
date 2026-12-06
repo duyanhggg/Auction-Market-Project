@@ -97,4 +97,4 @@ module.exports = {
   assertConfigured: getEmailConfig,
   sendVerificationCode,
   sendPasswordResetCode,
-};
+}; 
