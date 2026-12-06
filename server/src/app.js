@@ -11,6 +11,7 @@ const dashboardRoutes = require('../routes/dashboardRoutes');
 const productRoutes = require('../routes/productRoutes');
 const bidRoutes = require('../routes/bidRoutes');
 const adminRoutes = require('../routes/adminRoutes');
+const categoryRoutes = require('../routes/categoryRoutes');
 
 const app = express();
 
@@ -55,6 +56,7 @@ app.get('/api/cron/expire-auctions', async (req, res, next) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/categories', categoryRoutes);
 app.use('/api/bids', bidRoutes);
 app.use('/api/admin', adminRoutes);
 

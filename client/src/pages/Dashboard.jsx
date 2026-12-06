@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../lib/api';
 
 export default function Dashboard() {
-  const { user, token, updateUserContext, logout } = useAuth();
+  const { user, accessToken, updateUserContext, logout } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     fullName: user?.fullName || '',
@@ -18,12 +18,12 @@ export default function Dashboard() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!token) return;
+    if (!accessToken) return;
     const loadDashboard = async () => {
       try {
         setLoading(true);
         const response = await fetch(`${API_URL}/dashboard`, {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${accessToken}` },
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || 'Không thể tải dữ liệu cá nhân');
@@ -35,7 +35,7 @@ export default function Dashboard() {
       }
     };
     loadDashboard();
-  }, [token]);
+  }, [accessToken]);
 
   const handleUpdate = async (event) => {
     event.preventDefault();
@@ -46,7 +46,7 @@ export default function Dashboard() {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           ...formData,
@@ -67,7 +67,7 @@ export default function Dashboard() {
     try {
       const response = await fetch(`${API_URL}/auth/profile`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!response.ok) throw new Error('Không thể xóa tài khoản');
       logout();

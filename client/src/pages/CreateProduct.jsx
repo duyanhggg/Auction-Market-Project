@@ -3,23 +3,52 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../lib/api';
 
+const AUCTION_DURATION_DAYS = 5;
+
+const toDateTimeLocal = (date) => {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const getDefaultEndTime = () => {
+  const endDate = new Date();
+  endDate.setDate(endDate.getDate() + AUCTION_DURATION_DAYS);
+  return toDateTimeLocal(endDate);
+};
+
 export default function CreateProduct() {
-  const { token } = useAuth();
+  const { accessToken } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     name: '',
+    categoryId: '',
     description: '',
     startingPrice: '',
+    marketPrice: '',
     bidStep: '',
-    endTime: '',
+    endTime: getDefaultEndTime(),
   });
+  const [categories, setCategories] = useState([]);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [minDateTime] = useState(() =>
-    new Date(Date.now() + 60000).toISOString().slice(0, 16)
+    toDateTimeLocal(new Date(Date.now() + 60000))
   );
+
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/categories`);
+        const data = await response.json();
+        if (response.ok) setCategories(data.data || []);
+      } catch {
+        setCategories([]);
+      }
+    };
+    loadCategories();
+  }, []);
 
   useEffect(() => () => {
     if (imagePreview) URL.revokeObjectURL(imagePreview);
@@ -59,12 +88,15 @@ export default function CreateProduct() {
       if (!imageFile) throw new Error('Vui lòng chọn ảnh sản phẩm');
 
       const formData = new FormData();
-      Object.entries(form).forEach(([key, value]) => formData.append(key, value));
+      Object.entries(form).forEach(([key, value]) => {
+        if (value === '' || value === undefined || value === null) return;
+        formData.append(key, value);
+      });
       formData.append('image', imageFile);
 
       const response = await fetch(`${API_URL}/products`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
         body: formData,
       });
       const data = await response.json();
@@ -98,6 +130,19 @@ export default function CreateProduct() {
             </div>
 
             <div className="form-field">
+              <label htmlFor="categoryId">Danh mục sản phẩm *</label>
+              <select id="categoryId" name="categoryId" value={form.categoryId}
+                onChange={handleChange} required>
+                <option value="">-- Chọn danh mục phù hợp --</option>
+                {categories.map((category) => (
+                  <option key={category._id} value={category._id}>
+                    {category.icon} {category.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-field">
               <label htmlFor="description">Mô tả tình trạng *</label>
               <textarea id="description" name="description" rows="6"
                 placeholder="Nêu tình trạng, chất liệu, năm sử dụng, phụ kiện đi kèm..."
@@ -111,16 +156,25 @@ export default function CreateProduct() {
                   placeholder="500000" value={form.startingPrice} onChange={handleChange} required />
               </div>
               <div className="form-field">
+                <label htmlFor="marketPrice">Giá thị trường (VNĐ)</label>
+                <input id="marketPrice" type="number" name="marketPrice" min="0" step="1000"
+                  placeholder="Không bắt buộc - dùng để gắn nhãn Giá tốt"
+                  value={form.marketPrice} onChange={handleChange} />
+              </div>
+            </div>
+
+            <div className="field-row">
+              <div className="form-field">
                 <label htmlFor="bidStep">Bước giá (VNĐ) *</label>
                 <input id="bidStep" type="number" name="bidStep" min="1000" step="1000"
                   placeholder="50000" value={form.bidStep} onChange={handleChange} required />
               </div>
-            </div>
-
-            <div className="form-field">
-              <label htmlFor="endTime">Thời gian kết thúc *</label>
-              <input id="endTime" type="datetime-local" name="endTime" min={minDateTime}
-                value={form.endTime} onChange={handleChange} required />
+              <div className="form-field">
+                <label htmlFor="endTime">Thời gian kết thúc *</label>
+                <input id="endTime" type="datetime-local" name="endTime" min={minDateTime}
+                  value={form.endTime} onChange={handleChange} required />
+                <small className="field-hint">Phiên đấu giá mặc định kéo dài 5 ngày kể từ khi đăng bán.</small>
+              </div>
             </div>
           </section>
 

@@ -17,7 +17,8 @@ const getDashboardStats = async (req, res, next) => {
       ]);
 
     const soldProductsList = await Product.find({ status: 'sold' }).select('currentPrice');
-    const totalRevenue = soldProductsList.reduce(
+    // Tổng giá trị các sản phẩm đã chốt, chưa phải doanh thu thực thu vì hệ thống chưa có thanh toán.
+    const totalSoldValue = soldProductsList.reduce(
       (sum, product) => sum + (product.currentPrice || 0),
       0
     );
@@ -31,7 +32,7 @@ const getDashboardStats = async (req, res, next) => {
         soldProducts,
         pendingProducts,
         totalBids,
-        totalRevenue,
+        totalSoldValue,
       },
     });
   } catch (error) {
@@ -43,7 +44,8 @@ const getDashboardStats = async (req, res, next) => {
 const getAllProductsAdmin = async (req, res, next) => {
   try {
     const filter = {};
-    if (req.query.status) {
+    // "all" là bộ lọc mặc định của giao diện, không phải trạng thái hợp lệ.
+    if (req.query.status && req.query.status !== 'all') {
       filter.status = req.query.status;
     }
 

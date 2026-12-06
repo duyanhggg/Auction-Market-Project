@@ -4,23 +4,35 @@ const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token') || null);
+  const [accessToken, setAccessToken] = useState(() => {
+    const savedAccessToken = localStorage.getItem('accessToken');
+    const legacyToken = localStorage.getItem('token');
+    if (savedAccessToken) {
+      localStorage.removeItem('token');
+      return savedAccessToken;
+    }
+    if (!legacyToken) return null;
+
+    localStorage.setItem('accessToken', legacyToken);
+    localStorage.removeItem('token');
+    return legacyToken;
+  });
   const [loading, setLoading] = useState(true);
 
   // Tự động khôi phục trạng thái đăng nhập từ localStorage khi tải lại trang
   useEffect(() => {
     const savedUser = localStorage.getItem('user');
-    if (savedUser && token) {
+    if (savedUser && accessToken) {
       setUser(JSON.parse(savedUser));
     }
     setLoading(false);
-  }, [token]);
+  }, [accessToken]);
 
   // Hàm gọi khi Đăng nhập hoặc Đăng ký thành công
-  const loginSuccess = (userData, jwtToken) => {
-    localStorage.setItem('token', jwtToken);
+  const loginSuccess = (userData, jwtAccessToken) => {
+    localStorage.setItem('accessToken', jwtAccessToken);
     localStorage.setItem('user', JSON.stringify(userData));
-    setToken(jwtToken);
+    setAccessToken(jwtAccessToken);
     setUser(userData);
   };
 
@@ -32,9 +44,10 @@ export const AuthProvider = ({ children }) => {
 
   // Hàm gọi khi Đăng xuất
   const logout = () => {
+    localStorage.removeItem('accessToken');
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    setToken(null);
+    setAccessToken(null);
     setUser(null);
   };
 
@@ -42,9 +55,9 @@ export const AuthProvider = ({ children }) => {
     <AuthContext.Provider
       value={{
         user,
-        token,
+        accessToken,
         loading,
-        isAuthenticated: !!token,
+        isAuthenticated: !!accessToken,
         loginSuccess,
         updateUserContext,
         logout,
@@ -55,6 +68,6 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
-// Hook tùy chỉnh để cả nhóm (TV1, TV2, TV3, TV4) lấy nhanh token và thông tin user
+// Hook tùy chỉnh để truy cập access token và thông tin user
 export const useAuth = () => useContext(AuthContext);
 

@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useFilterStore } from '../store/filterStore';
 import { API_URL, getProductImageUrl } from '../lib/api';
 
+const formatPrice = (value) => Number(value || 0).toLocaleString('vi-VN');
+const CATEGORY_PAGE_SIZE = 8;
 
 function MiniCountdown({ endTime }) {
   const [label, setLabel] = useState('');
@@ -31,27 +33,140 @@ function MiniCountdown({ endTime }) {
   }, [endTime]);
 
   return (
-    <span
-      style={{
-        fontSize: '12px',
-        fontWeight: 'bold',
-        color: label === 'Đã kết thúc' ? '#6b7280' : urgent ? '#b71c1c' : '#b45309',
-      }}
-    >
+    <span className={`home-countdown ${urgent ? 'urgent' : ''} ${label === 'Đã kết thúc' ? 'ended' : ''}`}>
       ⏳ {label}
     </span>
   );
 }
 
+function StatusBadge({ status }) {
+  const map = {
+    active: { text: 'Đang đấu giá', tone: 'active' },
+    sold: { text: 'Đã có người mua', tone: 'sold' },
+    expired: { text: 'Hết hạn', tone: 'expired' },
+    pending: { text: 'Chờ duyệt', tone: 'pending' },
+  };
+  const info = map[status] || { text: status, tone: 'expired' };
+  return <span className={`home-status ${info.tone}`}>{info.text}</span>;
+}
+
+function getDiscount(product) {
+  if (typeof product.discountPercent === 'number') return product.discountPercent;
+  const current = product.currentPrice ?? product.startingPrice ?? 0;
+  const market = product.marketPrice || 0;
+  return market > current && current > 0 ? Math.round((1 - current / market) * 100) : 0;
+}
+
+function ProductCard({ product }) {
+  const currentPrice = product.currentPrice ?? product.startingPrice;
+  const discount = getDiscount(product);
+  const category = product.categoryId;
+
+  return (
+    <article className="home-card">
+      <Link to={`/products/${product._id}`} className="home-card-media">
+        <img
+          src={getProductImageUrl(product)}
+          alt={product.name}
+          onError={(event) => {
+            event.currentTarget.src = 'https://placehold.co/400x260?text=Do+Cu';
+          }}
+        />
+        <div className="home-card-badges">
+          <StatusBadge status={product.status} />
+          {discount > 0 && <span className="home-discount">-{discount}%</span>}
+        </div>
+        {category?.name && (
+          <span className="home-card-category">
+            {category.icon || '📦'} {category.name}
+          </span>
+        )}
+      </Link>
+
+      <div className="home-card-body">
+        <Link to={`/products/${product._id}`} className="home-card-title">
+          {product.name}
+        </Link>
+        <p className="home-card-seller">
+          Người bán: <strong>{product.sellerId?.fullName || 'Thành viên'}</strong>
+        </p>
+
+        <div className="home-price-box">
+          <div>
+            <span>Giá hiện tại</span>
+            <strong>{formatPrice(currentPrice)} VNĐ</strong>
+          </div>
+          {product.marketPrice > 0 && product.marketPrice > currentPrice && (
+            <span className="home-market-price">Giá thị trường {formatPrice(product.marketPrice)}đ</span>
+          )}
+          <small>Bước giá +{formatPrice(product.bidStep || 1000)}đ</small>
+        </div>
+
+        <div className="home-card-footer">
+          <MiniCountdown endTime={product.endTime} />
+          <Link to={`/products/${product._id}`} className="home-card-cta">
+            {product.status === 'active' ? 'Đấu giá →' : 'Xem kết quả →'}
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function DealCard({ product }) {
+  const currentPrice = product.currentPrice ?? product.startingPrice;
+  const discount = getDiscount(product);
+
+  return (
+    <Link to={`/products/${product._id}`} className="home-deal-card">
+      <div className="home-deal-media">
+        <img
+          src={getProductImageUrl(product)}
+          alt={product.name}
+          onError={(event) => {
+            event.currentTarget.src = 'https://placehold.co/300x220?text=Do+Cu';
+          }}
+        />
+        {discount > 0 ? (
+          <span className="home-discount large">-{discount}%</span>
+        ) : (
+          <span className="home-deal-tag">Giá tốt</span>
+        )}
+      </div>
+      <div className="home-deal-body">
+        <span className="home-deal-category">
+          {product.categoryId?.icon || '📦'} {product.categoryId?.name || 'Đồ cũ'}
+        </span>
+        <strong>{product.name}</strong>
+        <div className="home-deal-price">
+          <span>{formatPrice(currentPrice)}đ</span>
+          {product.marketPrice > currentPrice && (
+            <del>{formatPrice(product.marketPrice)}đ</del>
+          )}
+        </div>
+        <MiniCountdown endTime={product.endTime} />
+      </div>
+    </Link>
+  );
+}
+
 export default function Home() {
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [deals, setDeals] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [dealsLoading, setDealsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
+  const [categoryPage, setCategoryPage] = useState(0);
 
   const {
     searchInput,
     searchQuery,
     status,
+    category,
+    dealsOnly,
     minPrice,
     maxPrice,
     sort,
@@ -59,6 +174,8 @@ export default function Home() {
     setSearchInput,
     setSearchQuery,
     setStatus,
+    setCategory,
+    setDealsOnly,
     setMinPrice,
     setMaxPrice,
     setSort,
@@ -66,118 +183,372 @@ export default function Home() {
     resetFilters,
   } = useFilterStore();
 
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-
-  const fetchProducts = async () => {
-    try {
-      setLoading(true);
-      setError('');
-
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: '8',
-        status,
-        sort,
-      });
-
-      if (searchQuery.trim()) params.append('search', searchQuery.trim());
-      if (minPrice !== '') params.append('minPrice', minPrice);
-      if (maxPrice !== '') params.append('maxPrice', maxPrice);
-
-      const res = await fetch(`${API_URL}/products?${params.toString()}`);
-      const json = await res.json();
-
-      if (!res.ok) {
-        throw new Error(json.message || 'Không thể tải danh sách sản phẩm');
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const response = await fetch(`${API_URL}/categories`);
+        const json = await response.json();
+        if (response.ok) setCategories(json.data || []);
+      } catch {
+        setCategories([]);
       }
-
-      setProducts(json.data || []);
-      setTotalPages(json.totalPages || 1);
-      setTotalItems(json.total || 0);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+    };
+    loadCategories();
+  }, []);
 
   useEffect(() => {
-    fetchProducts();
-  }, [page, status, sort, searchQuery, minPrice, maxPrice]);
+    const loadDeals = async () => {
+      try {
+        setDealsLoading(true);
+        const response = await fetch(`${API_URL}/products/deals?limit=8`);
+        const json = await response.json();
+        if (response.ok) setDeals(json.data || []);
+      } catch {
+        setDeals([]);
+      } finally {
+        setDealsLoading(false);
+      }
+    };
+    loadDeals();
+  }, []);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
+  useEffect(() => {
+    const fetchProducts = async () => {
+      try {
+        setLoading(true);
+        setError('');
+
+        const params = new URLSearchParams({
+          page: String(page),
+          limit: '9',
+          status,
+          sort,
+        });
+
+        if (category !== 'all') params.append('category', category);
+        if (dealsOnly) params.append('dealsOnly', 'true');
+        if (searchQuery.trim()) params.append('search', searchQuery.trim());
+        if (minPrice !== '') params.append('minPrice', minPrice);
+        if (maxPrice !== '') params.append('maxPrice', maxPrice);
+
+        const response = await fetch(`${API_URL}/products?${params.toString()}`);
+        const json = await response.json();
+
+        if (!response.ok) {
+          throw new Error(json.message || 'Không thể tải danh sách sản phẩm');
+        }
+
+        setProducts(json.data || []);
+        setTotalPages(json.totalPages || 1);
+        setTotalItems(json.total || 0);
+      } catch (err) {
+        setError(err.message);
+        setProducts([]);
+        setTotalPages(1);
+        setTotalItems(0);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, [page, status, sort, searchQuery, minPrice, maxPrice, category, dealsOnly]);
+
+  const selectedCategory = useMemo(
+    () => categories.find((item) => item.slug === category),
+    [categories, category]
+  );
+
+  const totalCategorized = useMemo(
+    () =>
+      categories.length
+        ? categories.reduce((sum, item) => sum + (item.productCount || 0), 0)
+        : totalItems,
+    [categories, totalItems]
+  );
+
+  const categoryPageCount = Math.max(1, Math.ceil(categories.length / CATEGORY_PAGE_SIZE));
+  const safeCategoryPage = Math.min(categoryPage, categoryPageCount - 1);
+  const visibleCategories = categories.slice(
+    safeCategoryPage * CATEGORY_PAGE_SIZE,
+    (safeCategoryPage + 1) * CATEGORY_PAGE_SIZE
+  );
+
+  const hasActiveFilters =
+    Boolean(searchQuery.trim()) ||
+    category !== 'all' ||
+    dealsOnly ||
+    minPrice !== '' ||
+    maxPrice !== '' ||
+    status !== 'active';
+
+  const showDeals =
+    !hasActiveFilters && sort === 'newest' && page === 1 && (deals.length > 0 || dealsLoading);
+
+  const handleSearchSubmit = (event) => {
+    event.preventDefault();
     setPage(1);
-    setSearchQuery(searchInput);
+    setSearchQuery(searchInput.trim());
   };
 
-  const handleResetFilters = () => resetFilters();
+  const handleResetFilters = () => {
+    resetFilters();
+    setCategoryPage(0);
+  };
 
-  const renderStatusBadge = (itemStatus) => {
-    const map = {
-      active: { text: 'Đang đấu giá', bg: '#dcfce7', color: '#166534' },
-      sold: { text: 'Đã có người mua', bg: '#dbeafe', color: '#1e40af' },
-      expired: { text: 'Hết hạn', bg: '#f3f4f6', color: '#4b5563' },
-    };
-    const info = map[itemStatus] || { text: itemStatus, bg: '#eee', color: '#333' };
-    return (
-      <span
-        style={{
-          padding: '3px 8px',
-          borderRadius: '4px',
-          fontSize: '11px',
-          fontWeight: 'bold',
-          backgroundColor: info.bg,
-          color: info.color,
-        }}
-      >
-        {info.text}
-      </span>
-    );
+  const handleCategorySelect = (slug) => {
+    setCategory(slug);
+    setPage(1);
+    if (slug === 'all') setCategoryPage(0);
+  };
+
+  const goCategoryPage = (nextPage) => {
+    setCategoryPage(Math.max(0, Math.min(nextPage, categoryPageCount - 1)));
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.hero}>
-        <h1 style={styles.heroTitle}>🏷️ Sàn Đấu Giá Chợ Đồ Cũ Trực Tuyến</h1>
-        <p style={styles.heroSub}>
-          Săn đồ cũ chất lượng với mức giá tự chọn — Minh bạch từng bước giá, công khai lịch sử trả giá
-        </p>
-        <div style={{ marginTop: '16px' }}>
-          <Link to="/create-product" style={styles.heroBtn}>
-            + Đăng bán món đồ của bạn
-          </Link>
+    <div className="home-page">
+      <section className="home-hero">
+        <div className="home-hero-copy">
+          <span className="home-eyebrow">Chợ đấu giá đồ cũ PTIT</span>
+          <h1>Đồ cũ giá tốt, đấu giá minh bạch</h1>
+          <p>
+            Hàng ngàn món đồ cũ chất lượng được phân loại rõ ràng. Tìm nhanh theo danh mục,
+            lọc theo khoảng giá và chốt deal hời trước khi phiên kết thúc.
+          </p>
+
+          <form className="home-search" onSubmit={handleSearchSubmit}>
+            <span className="home-search-icon" aria-hidden="true">🔍</span>
+            <input
+              type="text"
+              placeholder="Tìm sản phẩm, thương hiệu, mô tả..."
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              aria-label="Tìm kiếm sản phẩm"
+            />
+            <button type="submit">Tìm kiếm</button>
+          </form>
+
+          <div className="home-hero-stats">
+            <span><strong>{totalItems}</strong> sản phẩm phù hợp</span>
+            <span><strong>{categories.length}</strong> danh mục</span>
+            <span>🔥 Deal mới mỗi ngày</span>
+          </div>
         </div>
-      </div>
 
-      <div style={styles.filterBox}>
-        <form onSubmit={handleSearchSubmit} style={styles.searchRow}>
-          <input
-            type="text"
-            placeholder="Tìm kiếm tên sản phẩm, từ khóa mô tả..."
-            value={searchInput}
-            onChange={(e) => setSearchInput(e.target.value)}
-            style={styles.searchInput}
-          />
-          <button type="submit" style={styles.searchBtn}>
-            Tìm kiếm
+        <div className="home-hero-panel">
+          <span className="home-hero-panel-label">Gợi ý nhanh</span>
+          <button type="button" onClick={() => { setSort('endingSoon'); setPage(1); }}>
+            ⏰ Sắp hết giờ
           </button>
-          <button type="button" onClick={handleResetFilters} style={styles.resetBtn}>
-            Đặt lại
+          <button type="button" onClick={() => { setSort('priceAsc'); setPage(1); }}>
+            💰 Giá thấp nhất
           </button>
-        </form>
+          <button type="button" onClick={() => { setCategory('all'); setSort('newest'); setPage(1); }}>
+            🆕 Mới đăng
+          </button>
+          <Link to="/create-product" className="home-hero-sell">+ Đăng bán món đồ</Link>
+        </div>
+      </section>
 
-        <div style={styles.filterControls}>
-          <div style={styles.controlGroup}>
-            <label style={styles.controlLabel}>Trạng thái:</label>
+      <section className="home-category-section">
+        <p className="home-category-intro">
+          Khám phá <strong>{totalCategorized}</strong> sản phẩm đồ cũ theo từng loại.
+          Chọn loại bạn quan tâm để lọc nhanh theo ngân sách.
+        </p>
+
+        <div className="home-category-panel">
+          <div className="home-category-panel-head">
+            <div className="home-category-panel-title">
+              <h2>Chọn loại sản phẩm</h2>
+              {selectedCategory && (
+                <span className="home-category-current">
+                  Đang lọc: {selectedCategory.icon} {selectedCategory.name}
+                </span>
+              )}
+            </div>
+            <div className="home-category-panel-actions">
+              <button
+                type="button"
+                className="home-category-all"
+                onClick={() => handleCategorySelect('all')}
+              >
+                Tất cả
+              </button>
+              <button
+                type="button"
+                className="home-category-arrow"
+                onClick={() => goCategoryPage(safeCategoryPage - 1)}
+                disabled={safeCategoryPage <= 0}
+                aria-label="Trang danh mục trước"
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="home-category-arrow"
+                onClick={() => goCategoryPage(safeCategoryPage + 1)}
+                disabled={safeCategoryPage >= categoryPageCount - 1}
+                aria-label="Trang danh mục sau"
+              >
+                ›
+              </button>
+            </div>
+          </div>
+
+          {categories.length === 0 ? (
+            <div className="home-category-tiles">
+              {Array.from({ length: CATEGORY_PAGE_SIZE }).map((_, index) => (
+                <div className="home-category-tile skeleton" key={index} />
+              ))}
+            </div>
+          ) : (
+            <div className="home-category-tiles">
+              {visibleCategories.map((item) => (
+                <button
+                  type="button"
+                  key={item._id}
+                  className={`home-category-tile ${category === item.slug ? 'active' : ''}`}
+                  onClick={() => handleCategorySelect(item.slug)}
+                >
+                  <span className="home-category-tile-icon">{item.icon || '📦'}</span>
+                  <span className="home-category-tile-name">{item.name}</span>
+                  <span className="home-category-tile-count">{item.productCount || 0} sản phẩm</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {categoryPageCount > 1 && (
+            <div className="home-category-dots">
+              {Array.from({ length: categoryPageCount }).map((_, index) => (
+                <button
+                  type="button"
+                  key={index}
+                  className={safeCategoryPage === index ? 'active' : ''}
+                  onClick={() => goCategoryPage(index)}
+                  aria-label={`Trang danh mục ${index + 1}`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {showDeals && (
+        <section className="home-deals">
+          <div className="home-section-head">
+            <div>
+              <span className="home-kicker hot">🔥 Giá tốt</span>
+              <h2>Deal đồ cũ đáng chốt hôm nay</h2>
+              <p>Những món đồ có mức giá hấp dẫn nhất, ưu tiên sản phẩm thấp hơn giá thị trường.</p>
+            </div>
+            <button
+              type="button"
+              className="home-link-btn"
+              onClick={() => { setSort('priceAsc'); setPage(1); }}
+            >
+              Xem thêm →
+            </button>
+          </div>
+
+          {dealsLoading ? (
+            <div className="home-deals-grid">
+              {Array.from({ length: 4 }).map((_, index) => (
+                <div className="home-deal-skeleton" key={index} />
+              ))}
+            </div>
+          ) : (
+            <div className="home-deals-grid">
+              {deals.slice(0, 4).map((product) => (
+                <DealCard key={product._id} product={product} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className="home-listing">
+        <aside className="home-filters">
+          <div className="home-filter-head">
+            <h2>Bộ lọc</h2>
+            <button type="button" onClick={handleResetFilters}>Đặt lại</button>
+          </div>
+
+          <div className="home-filter-group">
+            <label htmlFor="filter-category">Danh mục</label>
             <select
+              id="filter-category"
+              value={category}
+              onChange={(event) => handleCategorySelect(event.target.value)}
+            >
+              <option value="all">Tất cả danh mục</option>
+              {categories.map((item) => (
+                <option key={item._id} value={item.slug}>
+                  {item.icon} {item.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="home-filter-group">
+            <label className="home-checkbox" htmlFor="filter-deals">
+              <input
+                id="filter-deals"
+                type="checkbox"
+                checked={dealsOnly}
+                onChange={(event) => { setDealsOnly(event.target.checked); setPage(1); }}
+              />
+              <span>🔥 Chỉ hiện sản phẩm <strong>Giá tốt</strong></span>
+            </label>
+          </div>
+
+          <div className="home-filter-group">
+            <label>Khoảng giá (VNĐ)</label>
+            <div className="home-price-inputs">
+              <input
+                type="number"
+                min="0"
+                placeholder="Từ"
+                value={minPrice}
+                onChange={(event) => { setMinPrice(event.target.value); setPage(1); }}
+              />
+              <span>—</span>
+              <input
+                type="number"
+                min="0"
+                placeholder="Đến"
+                value={maxPrice}
+                onChange={(event) => { setMaxPrice(event.target.value); setPage(1); }}
+              />
+            </div>
+            <div className="home-price-presets">
+              {[
+                ['Dưới 500K', '', '500000'],
+                ['500K - 2 triệu', '500000', '2000000'],
+                ['Trên 2 triệu', '2000000', ''],
+              ].map(([label, min, max]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setMinPrice(min);
+                    setMaxPrice(max);
+                    setPage(1);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="home-filter-group">
+            <label htmlFor="filter-status">Trạng thái</label>
+            <select
+              id="filter-status"
               value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-              style={styles.select}
+              onChange={(event) => { setStatus(event.target.value); setPage(1); }}
             >
               <option value="active">Đang đấu giá</option>
               <option value="sold">Đã bán thành công</option>
@@ -186,15 +557,12 @@ export default function Home() {
             </select>
           </div>
 
-          <div style={styles.controlGroup}>
-            <label style={styles.controlLabel}>Sắp xếp:</label>
+          <div className="home-filter-group">
+            <label htmlFor="filter-sort">Sắp xếp</label>
             <select
+              id="filter-sort"
               value={sort}
-              onChange={(e) => {
-                setSort(e.target.value);
-                setPage(1);
-              }}
-              style={styles.select}
+              onChange={(event) => { setSort(event.target.value); setPage(1); }}
             >
               <option value="newest">Mới đăng nhất</option>
               <option value="endingSoon">Sắp hết giờ</option>
@@ -203,319 +571,74 @@ export default function Home() {
             </select>
           </div>
 
-          <div style={styles.controlGroup}>
-            <label style={styles.controlLabel}>Giá từ (VNĐ):</label>
-            <input
-              type="number"
-              min="0"
-              placeholder="0"
-              value={minPrice}
-              onChange={(e) => {
-                setMinPrice(e.target.value);
-                setPage(1);
-              }}
-              style={styles.priceInput}
-            />
+          <div className="home-filter-note">
+            <strong>💡 Mẹo săn giá tốt</strong>
+            <p>Ưu tiên mục “Giá tốt”, lọc theo danh mục bạn quan tâm và đặt giá sát giờ kết thúc.</p>
           </div>
+        </aside>
 
-          <div style={styles.controlGroup}>
-            <label style={styles.controlLabel}>Đến (VNĐ):</label>
-            <input
-              type="number"
-              min="0"
-              placeholder="Không giới hạn"
-              value={maxPrice}
-              onChange={(e) => {
-                setMaxPrice(e.target.value);
-                setPage(1);
-              }}
-              style={styles.priceInput}
-            />
-          </div>
-        </div>
-      </div>
-
-      <div style={{ marginBottom: '14px', color: '#555', fontSize: '14px' }}>
-        Tìm thấy <strong>{totalItems}</strong> sản phẩm phù hợp
-      </div>
-
-      {error && <div style={styles.errorBox}>{error}</div>}
-
-      {loading ? (
-        <div style={{ textAlign: 'center', padding: '50px 0', color: '#666' }}>
-          Đang tải danh sách phiên đấu giá...
-        </div>
-      ) : products.length === 0 ? (
-        <div style={styles.emptyBox}>
-          <p style={{ marginBottom: '12px', fontSize: '16px' }}>
-            Không tìm thấy sản phẩm nào khớp với điều kiện lọc hiện tại.
-          </p>
-          <button onClick={handleResetFilters} style={styles.searchBtn}>
-            Xem tất cả phiên đang mở
-          </button>
-        </div>
-      ) : (
-        <>
-          <div style={styles.grid}>
-            {products.map((item) => {
-              const displayPrice = item.currentPrice ?? item.startingPrice;
-              return (
-                <div key={item._id} style={styles.card}>
-                  <Link to={`/products/${item._id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                    <img
-                      src={getProductImageUrl(item)}
-                      alt={item.name}
-                      onError={(e) => {
-                        e.currentTarget.src = 'https://placehold.co/400x260?text=Do+Cu';
-                      }}
-                      style={styles.cardImg}
-                    />
-                  </Link>
-
-                  <div style={styles.cardBody}>
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '8px',
-                      }}
-                    >
-                      {renderStatusBadge(item.status)}
-                      <MiniCountdown endTime={item.endTime} />
-                    </div>
-
-                    <Link to={`/products/${item._id}`} style={styles.cardTitle}>
-                      {item.name}
-                    </Link>
-
-                    <p style={styles.cardSeller}>
-                      Người bán: <strong>{item.sellerId?.fullName || 'Thành viên'}</strong>
-                    </p>
-
-                    <div style={styles.priceBox}>
-                      <span style={{ fontSize: '12px', color: '#666' }}>Giá hiện tại</span>
-                      <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#b71c1c' }}>
-                        {displayPrice?.toLocaleString('vi-VN')} VNĐ
-                      </div>
-                      <span style={{ fontSize: '11px', color: '#666' }}>
-                        Bước giá: +{(item.bidStep || 1000).toLocaleString('vi-VN')}đ
-                      </span>
-                    </div>
-
-                    <Link to={`/products/${item._id}`} style={styles.bidBtn}>
-                      {item.status === 'active' ? 'Tham gia đấu giá →' : 'Xem kết quả →'}
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {totalPages > 1 && (
-            <div style={styles.pagination}>
-              <button
-                disabled={page <= 1}
-                onClick={() => setPage((p) => p - 1)}
-                style={{ ...styles.pageBtn, opacity: page <= 1 ? 0.5 : 1 }}
-              >
-                ← Trang trước
-              </button>
-              <span style={{ fontSize: '14px', fontWeight: '600' }}>
-                Trang {page} / {totalPages}
-              </span>
-              <button
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                style={{ ...styles.pageBtn, opacity: page >= totalPages ? 0.5 : 1 }}
-              >
-                Trang sau →
-              </button>
+        <div className="home-results">
+          <div className="home-results-head">
+            <div>
+              <h2>{selectedCategory ? selectedCategory.name : 'Tất cả sản phẩm'}</h2>
+              <p>
+                Tìm thấy <strong>{totalItems}</strong> sản phẩm
+                {searchQuery.trim() && <> cho từ khóa “<strong>{searchQuery}</strong>”</>}
+              </p>
             </div>
+            {hasActiveFilters && (
+              <button type="button" className="home-clear-btn" onClick={handleResetFilters}>
+                ✕ Xóa bộ lọc
+              </button>
+            )}
+          </div>
+
+          {error && <div className="home-error">{error}</div>}
+
+          {loading ? (
+            <div className="home-product-grid">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div className="home-card-skeleton" key={index} />
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="home-empty">
+              <span>🔎</span>
+              <h3>Không tìm thấy sản phẩm phù hợp</h3>
+              <p>Thử đổi danh mục, khoảng giá hoặc từ khóa tìm kiếm khác nhé.</p>
+              <button type="button" onClick={handleResetFilters}>Xem tất cả phiên đang mở</button>
+            </div>
+          ) : (
+            <>
+              <div className="home-product-grid">
+                {products.map((product) => (
+                  <ProductCard key={product._id} product={product} />
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="home-pagination">
+                  <button
+                    type="button"
+                    disabled={page <= 1}
+                    onClick={() => setPage((current) => current - 1)}
+                  >
+                    ← Trang trước
+                  </button>
+                  <span>Trang <strong>{page}</strong> / {totalPages}</span>
+                  <button
+                    type="button"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((current) => current + 1)}
+                  >
+                    Trang sau →
+                  </button>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      </section>
     </div>
   );
 }
-
-const styles = {
-  page: {
-    maxWidth: '1160px',
-    margin: '0 auto',
-    padding: '24px 16px 48px',
-    width: '100%',
-  },
-  hero: {
-    background: 'linear-gradient(135deg, #b71c1c 0%, #7f1d1d 100%)',
-    color: '#fff',
-    padding: '32px 24px',
-    borderRadius: '12px',
-    textAlign: 'center',
-    marginBottom: '24px',
-  },
-  heroTitle: { fontSize: '26px', marginBottom: '8px' },
-  heroSub: { fontSize: '15px', color: '#fecaca', maxWidth: '640px', margin: '0 auto' },
-  heroBtn: {
-    display: 'inline-block',
-    padding: '10px 20px',
-    backgroundColor: '#fff',
-    color: '#b71c1c',
-    borderRadius: '6px',
-    textDecoration: 'none',
-    fontWeight: 'bold',
-    fontSize: '14px',
-  },
-  filterBox: {
-    backgroundColor: '#fff',
-    padding: '16px',
-    borderRadius: '10px',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.06)',
-    marginBottom: '20px',
-  },
-  searchRow: {
-    display: 'flex',
-    gap: '8px',
-    flexWrap: 'wrap',
-    marginBottom: '12px',
-  },
-  searchInput: {
-    flex: 1,
-    minWidth: '220px',
-    padding: '10px 12px',
-    border: '1px solid #ccc',
-    borderRadius: '6px',
-    fontSize: '14px',
-  },
-  searchBtn: {
-    padding: '10px 18px',
-    backgroundColor: '#b71c1c',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    fontWeight: '600',
-    cursor: 'pointer',
-  },
-  resetBtn: {
-    padding: '10px 14px',
-    backgroundColor: '#f3f4f6',
-    color: '#374151',
-    border: '1px solid #d1d5db',
-    borderRadius: '6px',
-    cursor: 'pointer',
-  },
-  filterControls: {
-    display: 'flex',
-    gap: '14px',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-  },
-  controlGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px',
-  },
-  controlLabel: { fontSize: '13px', fontWeight: '600', color: '#4b5563' },
-  select: {
-    padding: '7px 10px',
-    borderRadius: '6px',
-    border: '1px solid #ccc',
-    fontSize: '13px',
-    backgroundColor: '#fff',
-  },
-  priceInput: {
-    width: '120px',
-    padding: '7px 10px',
-    borderRadius: '6px',
-    border: '1px solid #ccc',
-    fontSize: '13px',
-  },
-  errorBox: {
-    backgroundColor: '#fee2e2',
-    color: '#b91c1c',
-    padding: '10px 14px',
-    borderRadius: '6px',
-    marginBottom: '14px',
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-    gap: '20px',
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: '10px',
-    overflow: 'hidden',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.07)',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  cardImg: {
-    width: '100%',
-    height: '185px',
-    objectFit: 'cover',
-    backgroundColor: '#f3f4f6',
-  },
-  cardBody: {
-    padding: '14px',
-    display: 'flex',
-    flexDirection: 'column',
-    flex: 1,
-  },
-  cardTitle: {
-    fontSize: '16px',
-    fontWeight: 'bold',
-    color: '#1f2937',
-    textDecoration: 'none',
-    marginBottom: '6px',
-    display: '-webkit-box',
-    WebkitLineClamp: 2,
-    WebkitBoxOrient: 'vertical',
-    overflow: 'hidden',
-  },
-  cardSeller: {
-    fontSize: '12px',
-    color: '#6b7280',
-    marginBottom: '10px',
-  },
-  priceBox: {
-    backgroundColor: '#fef2f2',
-    padding: '8px 10px',
-    borderRadius: '6px',
-    marginTop: 'auto',
-    marginBottom: '12px',
-  },
-  bidBtn: {
-    display: 'block',
-    textAlign: 'center',
-    padding: '10px',
-    backgroundColor: '#d32f2f',
-    color: '#fff',
-    borderRadius: '6px',
-    textDecoration: 'none',
-    fontWeight: '600',
-    fontSize: '14px',
-  },
-  emptyBox: {
-    textAlign: 'center',
-    backgroundColor: '#fff',
-    padding: '48px 20px',
-    borderRadius: '10px',
-    color: '#666',
-  },
-  pagination: {
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: '16px',
-    marginTop: '28px',
-  },
-  pageBtn: {
-    padding: '8px 16px',
-    backgroundColor: '#fff',
-    border: '1px solid #ccc',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontWeight: '600',
-  },
-};

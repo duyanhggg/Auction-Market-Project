@@ -7,11 +7,12 @@ import { API_URL, getProductImageUrl } from '../lib/api';
 
 const ProductDetail = () => {
   const { id } = useParams();
-  const { user, token } = useAuth();
+  const { user, accessToken } = useAuth();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
   const [bids, setBids] = useState([]);
+  const [related, setRelated] = useState([]);
   const [bidAmount, setBidAmount] = useState('');
   const [note, setNote] = useState('');
   const [isExpired, setIsExpired] = useState(false);
@@ -80,6 +81,36 @@ const ProductDetail = () => {
     return () => clearInterval(interval);
   }, [id, isExpired]);
 
+  // Gợi ý các sản phẩm cùng danh mục
+  const categorySlug = product?.categoryId?.slug;
+  useEffect(() => {
+    if (!categorySlug) {
+      setRelated([]);
+      return;
+    }
+
+    let cancelled = false;
+    const loadRelated = async () => {
+      try {
+        const response = await fetch(
+          `${API_URL}/products?category=${encodeURIComponent(categorySlug)}&limit=4&status=active`
+        );
+        const data = await response.json();
+        if (!response.ok || cancelled) return;
+        setRelated(
+          (data.data || []).filter((item) => item._id !== id).slice(0, 3)
+        );
+      } catch {
+        if (!cancelled) setRelated([]);
+      }
+    };
+
+    loadRelated();
+    return () => {
+      cancelled = true;
+    };
+  }, [categorySlug, id]);
+
   // 1. Đặt giá mới (POST /api/bids)
   const handlePlaceBid = async (e) => {
     e.preventDefault();
@@ -92,7 +123,7 @@ const ProductDetail = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           productId: id,
@@ -126,7 +157,7 @@ const ProductDetail = () => {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({ note: editNoteText }),
       });
@@ -152,7 +183,7 @@ const ProductDetail = () => {
       const res = await fetch(`${API_URL}/bids/${bidId}`, {
         method: 'DELETE',
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
 
@@ -191,6 +222,11 @@ const ProductDetail = () => {
   const currentPrice = product.currentPrice ?? product.startingPrice;
   const bidStep = product.bidStep || 1000;
   const minValidBid = currentPrice + bidStep;
+  const marketPrice = product.marketPrice || 0;
+  const discountPercent =
+    marketPrice > currentPrice && currentPrice > 0
+      ? Math.round((1 - currentPrice / marketPrice) * 100)
+      : 0;
 
   const currentUserId = user?._id || user?.id;
   const sellerId = product.sellerId?._id || product.sellerId;
@@ -230,11 +266,40 @@ const ProductDetail = () => {
               <strong>Người đăng bán:</strong> {product.sellerId?.fullName || 'Thành viên chợ đồ cũ'}
             </p>
             <p style={{ marginBottom: '8px' }}>
+              <strong>Danh mục:</strong>{' '}
+              {product.categoryId?.name
+                ? `${product.categoryId.icon || '📦'} ${product.categoryId.name}`
+                : 'Chưa phân loại'}
+            </p>
+            <p style={{ marginBottom: '8px' }}>
               <strong>Mô tả tình trạng:</strong> {product.description}
             </p>
             <p style={{ marginBottom: '8px' }}>
               <strong>Giá khởi điểm:</strong> {product.startingPrice?.toLocaleString('vi-VN')} VNĐ
             </p>
+            {marketPrice > 0 && (
+              <p style={{ marginBottom: '8px' }}>
+                <strong>Giá thị trường:</strong>{' '}
+                <span style={{ textDecoration: 'line-through', color: '#94a3b8' }}>
+                  {marketPrice.toLocaleString('vi-VN')} VNĐ
+                </span>{' '}
+                {discountPercent > 0 && (
+                  <span
+                    style={{
+                      marginLeft: '6px',
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: '#fee2e2',
+                      color: '#b91c1c',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                    }}
+                  >
+                    Tiết kiệm {discountPercent}%
+                  </span>
+                )}
+              </p>
+            )}
             <p style={{ marginBottom: '8px' }}>
               <strong>Bước giá tối thiểu:</strong> {bidStep.toLocaleString('vi-VN')} VNĐ
             </p>
@@ -271,7 +336,7 @@ const ProductDetail = () => {
                   : 'Không có lượt trả giá nào cho sản phẩm này.'}
               </p>
             </div>
-          ) : !token ? (
+          ) : !accessToken ? (
             <div style={{ textAlign: 'center' }}>
               <p style={{ marginBottom: '12px', color: '#666' }}>
                 Vui lòng đăng nhập để tham gia đấu giá món đồ cũ này.
@@ -466,6 +531,60 @@ const ProductDetail = () => {
             </div>
           )}
         </div>
+
+        {related.length > 0 && (
+          <div style={{ marginTop: '28px' }}>
+            <h3 style={{ marginBottom: '12px', color: '#333' }}>
+              Cùng danh mục {product.categoryId?.name ? `“${product.categoryId.name}”` : ''}
+            </h3>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+                gap: '12px',
+              }}
+            >
+              {related.map((item) => (
+                <Link
+                  key={item._id}
+                  to={`/products/${item._id}`}
+                  style={{
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    border: '1px solid #eee',
+                    borderRadius: '10px',
+                    overflow: 'hidden',
+                    background: '#fff',
+                  }}
+                >
+                  <img
+                    src={getProductImageUrl(item, 'https://placehold.co/200x140?text=Do+Cu')}
+                    alt={item.name}
+                    style={{ width: '100%', height: '110px', objectFit: 'cover', backgroundColor: '#f3f4f6' }}
+                  />
+                  <div style={{ padding: '9px' }}>
+                    <strong
+                      style={{
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        fontSize: '13px',
+                        color: '#1f2937',
+                        minHeight: '36px',
+                      }}
+                    >
+                      {item.name}
+                    </strong>
+                    <span style={{ display: 'block', marginTop: '6px', color: '#b91c1c', fontWeight: 'bold', fontSize: '13px' }}>
+                      {(item.currentPrice ?? item.startingPrice)?.toLocaleString('vi-VN')}đ
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ const Login = () => {
         throw new Error(data.message || 'Đăng nhập thất bại.');
       }
 
-      loginSuccess(data.user, data.token);
+      loginSuccess(data.user, data.accessToken);
       navigate('/dashboard');
     } catch (err) {
       setError(err.message);
@@ -76,7 +76,7 @@ const Login = () => {
         throw new Error(data.message || 'Không thể xác thực email.');
       }
 
-      loginSuccess(data.user, data.token);
+      loginSuccess(data.user, data.accessToken);
       navigate('/dashboard');
     } catch (requestError) {
       setError(requestError.message);

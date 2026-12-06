@@ -3,7 +3,7 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 export default function Navbar() {
-  const { token, user, logout } = useAuth();
+  const { accessToken, user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -35,7 +35,7 @@ export default function Navbar() {
 
       <div className={`modern-nav-links ${menuOpen ? 'open' : ''}`}>
         <NavLink to="/" end onClick={closeMenu}>Trang chủ</NavLink>
-        {!token ? (
+        {!accessToken ? (
           <>
             <NavLink to="/login" onClick={closeMenu}>Đăng nhập</NavLink>
             <Link to="/register" className="modern-nav-primary" onClick={closeMenu}>Đăng ký</Link>
