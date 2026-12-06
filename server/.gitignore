@@ -15,5 +15,25 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
-# Runtime uploads (ảnh sản phẩm khi chạy cục bộ)
-uploads/
+# Runtime uploads (ảnh sản phẩm do người dùng tải lên khi chạy cục bộ).
+# Chỉ giữ lại bộ ảnh mẫu của seed_demo để repo chạy được ngay sau khi clone.
+uploads/*
+!uploads/products/
+uploads/products/*
+!uploads/products/camera1.jpg
+!uploads/products/guitar1.jpg
+!uploads/products/watch1.jpg
+!uploads/products/bike1.jpg
+!uploads/products/laptop1.jpg
+!uploads/products/phone1.jpg
+!uploads/products/book1.jpg
+!uploads/products/chair1.jpg
+!uploads/products/sneaker1.jpg
+!uploads/products/lamp1.jpg
+!uploads/products/canon-dslr.jpg
+!uploads/products/antique-clock.jpg
+!uploads/products/shell-painting.jpg
+!uploads/products/vintage-bicycle.jpg
+!uploads/products/apricot-bonsai.jpg
+!uploads/products/antique-car.jpg
+!uploads/products/buddha-statue.jpg

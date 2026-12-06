@@ -3,8 +3,21 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../lib/api';
 
+const AUCTION_DURATION_DAYS = 5;
+
+const toDateTimeLocal = (date) => {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+const getDefaultEndTime = () => {
+  const endDate = new Date();
+  endDate.setDate(endDate.getDate() + AUCTION_DURATION_DAYS);
+  return toDateTimeLocal(endDate);
+};
+
 export default function CreateProduct() {
-  const { token } = useAuth();
+  const { accessToken } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     name: '',
@@ -13,7 +26,7 @@ export default function CreateProduct() {
     startingPrice: '',
     marketPrice: '',
     bidStep: '',
-    endTime: '',
+    endTime: getDefaultEndTime(),
   });
   const [categories, setCategories] = useState([]);
   const [imageFile, setImageFile] = useState(null);
@@ -21,7 +34,7 @@ export default function CreateProduct() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [minDateTime] = useState(() =>
-    new Date(Date.now() + 60000).toISOString().slice(0, 16)
+    toDateTimeLocal(new Date(Date.now() + 60000))
   );
 
   useEffect(() => {
@@ -83,7 +96,7 @@ export default function CreateProduct() {
 
       const response = await fetch(`${API_URL}/products`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
         body: formData,
       });
       const data = await response.json();
@@ -160,6 +173,7 @@ export default function CreateProduct() {
                 <label htmlFor="endTime">Thời gian kết thúc *</label>
                 <input id="endTime" type="datetime-local" name="endTime" min={minDateTime}
                   value={form.endTime} onChange={handleChange} required />
+                <small className="field-hint">Phiên đấu giá mặc định kéo dài 5 ngày kể từ khi đăng bán.</small>
               </div>
             </div>
           </section>

@@ -230,11 +230,11 @@ exports.verifyEmail = async (req, res, next) => {
     clearChallenge(user, challenge);
     await user.save();
 
-    const token = generateToken(user._id, user.role);
+    const accessToken = generateToken(user._id, user.role);
     res.status(200).json({
       success: true,
       message: 'Email đã được xác thực.',
-      token,
+      accessToken,
       user: getPublicUser(user),
     });
   } catch (error) {
@@ -298,12 +298,12 @@ exports.login = async (req, res, next) => {
       );
     }
 
-    const token = generateToken(user._id, user.role);
+    const accessToken = generateToken(user._id, user.role);
 
     res.status(200).json({
       success: true,
       message: 'Đăng nhập thành công',
-      token,
+      accessToken,
       user: getPublicUser(user),
     });
   } catch (error) {

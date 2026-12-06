@@ -6,7 +6,7 @@ import { API_URL, getProductImageUrl } from '../lib/api';
 const ADMIN_URL = `${API_URL}/admin`;
 
 export default function AdminDashboard() {
-  const { user, token } = useAuth();
+  const { user, accessToken } = useAuth();
   const [activeTab, setActiveTab] = useState('products');
   const [stats, setStats] = useState(null);
   const [products, setProducts] = useState([]);
@@ -22,7 +22,7 @@ export default function AdminDashboard() {
 
   const authHeaders = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${accessToken}`,
   };
 
   const fetchAdminData = async () => {
@@ -61,8 +61,8 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    if (token) fetchAdminData();
-  }, [token, productFilter]);
+    if (accessToken) fetchAdminData();
+  }, [accessToken, productFilter]);
 
   if (user && user.role !== 'admin') {
     return <Navigate to="/" replace />;

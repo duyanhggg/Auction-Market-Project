@@ -105,7 +105,7 @@ npm run dev
 ## 6. Tài khoản và dữ liệu dùng thử
 - Tạo tài khoản người dùng bằng màn hình đăng ký.
 - Tài khoản admin do quản trị viên hệ thống cấp bằng API hoặc nâng quyền trong trang Admin.
-- Có thể tạo nhanh dữ liệu mẫu bằng cách chạy `node seed_demo.js` trong thư mục `server` (sau khi đã cấu hình `MONGO_URI`). Script tạo 3 tài khoản và 10 sản phẩm đang đấu giá:
+- Có thể tạo nhanh dữ liệu mẫu bằng cách chạy `node seed_demo.js` trong thư mục `server` (sau khi đã cấu hình `MONGO_URI`). Script tạo 3 tài khoản và 17 sản phẩm đang đấu giá; mỗi phiên kéo dài 5 ngày kể từ lúc tạo:
   - `admin_demo` / `Demo@123456` (quản trị viên)
   - `demo_user` / `Demo@123456` (người dùng)
   - `demo_seller` / `Demo@123456` (người bán)

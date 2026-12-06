@@ -76,7 +76,7 @@ const Register = () => {
         throw new Error(data.message || 'Không thể xác thực email.');
       }
 
-      loginSuccess(data.user, data.token);
+      loginSuccess(data.user, data.accessToken);
       navigate('/dashboard');
     } catch (err) {
       setError(err.message);

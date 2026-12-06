@@ -99,6 +99,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .form-field textarea { resize: vertical; min-height: 120px; }
 .form-field input:focus, .form-field textarea:focus, .form-field select:focus { border-color: #dc2626; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.field-hint { display: block; margin-top: 7px; color: #94a3b8; font-size: 12px; line-height: 1.5; }
 .image-upload {
   min-height: 330px;
   border: 2px dashed #cbd5e1;

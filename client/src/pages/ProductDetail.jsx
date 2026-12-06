@@ -7,7 +7,7 @@ import { API_URL, getProductImageUrl } from '../lib/api';
 
 const ProductDetail = () => {
   const { id } = useParams();
-  const { user, token } = useAuth();
+  const { user, accessToken } = useAuth();
   const navigate = useNavigate();
 
   const [product, setProduct] = useState(null);
@@ -123,7 +123,7 @@ const ProductDetail = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({
           productId: id,
@@ -157,7 +157,7 @@ const ProductDetail = () => {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
         body: JSON.stringify({ note: editNoteText }),
       });
@@ -183,7 +183,7 @@ const ProductDetail = () => {
       const res = await fetch(`${API_URL}/bids/${bidId}`, {
         method: 'DELETE',
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${accessToken}`,
         },
       });
 
@@ -336,7 +336,7 @@ const ProductDetail = () => {
                   : 'Không có lượt trả giá nào cho sản phẩm này.'}
               </p>
             </div>
-          ) : !token ? (
+          ) : !accessToken ? (
             <div style={{ textAlign: 'center' }}>
               <p style={{ marginBottom: '12px', color: '#666' }}>
                 Vui lòng đăng nhập để tham gia đấu giá món đồ cũ này.

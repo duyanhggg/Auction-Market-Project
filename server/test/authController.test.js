@@ -44,7 +44,7 @@ const callController = (handler, body) =>
     Promise.resolve(handler({ body }, response, reject)).catch(reject);
   });
 
-test('register creates a pending account and sends a code without issuing a token', async (t) => {
+test('register creates a pending account and sends a code without issuing an access token', async (t) => {
   const previousSecret = process.env.JWT_SECRET;
   t.after(() => {
     User.findOne = originalUserMethods.findOne;
@@ -79,14 +79,14 @@ test('register creates a pending account and sends a code without issuing a toke
 
   assert.equal(response.statusCode, 201);
   assert.equal(response.data.requiresVerification, true);
-  assert.equal(response.data.token, undefined);
+  assert.equal(response.data.accessToken, undefined);
   assert.equal(createdUser.email, 'test@example.com');
   assert.equal(createdUser.isEmailVerified, false);
   assert.match(deliveredEmail.code, /^\d{6}$/);
   assert.notEqual(createdUser.emailVerificationCodeHash, deliveredEmail.code);
 });
 
-test('verifies a valid email code and only then issues a token', async (t) => {
+test('verifies a valid email code and only then issues an access token', async (t) => {
   const previousSecret = process.env.JWT_SECRET;
   t.after(() => {
     User.findOne = originalUserMethods.findOne;
@@ -118,7 +118,8 @@ test('verifies a valid email code and only then issues a token', async (t) => {
   assert.equal(response.statusCode, 200);
   assert.equal(user.isEmailVerified, true);
   assert.equal(user.emailVerificationCodeHash, null);
-  assert.ok(response.data.token);
+  assert.ok(response.data.accessToken);
+  assert.equal(response.data.token, undefined);
   assert.equal(response.data.user.username, 'test_user');
 });
 
@@ -151,7 +152,8 @@ test('login accepts a username as the account identifier', async (t) => {
 
   assert.deepEqual(query, { username: 'test_user' });
   assert.equal(response.statusCode, 200);
-  assert.ok(response.data.token);
+  assert.ok(response.data.accessToken);
+  assert.equal(response.data.token, undefined);
 });
 
 test('does not let an unverified account log in with the right password', async (t) => {

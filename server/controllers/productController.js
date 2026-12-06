@@ -5,6 +5,9 @@ const Bid = require('../models/Bid');
 const Category = require('../models/Category');
 const { ensureDefaultCategories } = require('./categoryController');
 
+// Mỗi phiên đấu giá mặc định kéo dài 5 ngày
+const AUCTION_DURATION_MS = 5 * 24 * 60 * 60 * 1000;
+
 // Thoát ký tự đặc biệt khi tìm kiếm Regex để tránh lỗi cú pháp
 const escapeRegex = (text) => text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
 
@@ -185,7 +188,9 @@ const createProduct = async (req, res, next) => {
     if (Number(bidStep) < 1000) {
       return next(new AppError('Bước giá tối thiểu là 1.000 VNĐ', 400));
     }
-    if (!endTime || new Date(endTime) <= new Date()) {
+    // Không truyền endTime thì mặc định phiên đấu giá kéo dài 5 ngày
+    const resolvedEndTime = endTime ? new Date(endTime) : new Date(Date.now() + AUCTION_DURATION_MS);
+    if (Number.isNaN(resolvedEndTime.getTime()) || resolvedEndTime <= new Date()) {
       return next(new AppError('Thời gian kết thúc phải lớn hơn thời gian hiện tại', 400));
     }
 
@@ -220,7 +225,7 @@ const createProduct = async (req, res, next) => {
       startingPrice: Number(startingPrice),
       marketPrice: normalizedMarketPrice,
       bidStep: Number(bidStep),
-      endTime,
+      endTime: resolvedEndTime,
       sellerId,
     });
 

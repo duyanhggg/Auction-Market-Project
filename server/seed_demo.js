@@ -9,6 +9,7 @@ const Bid = require('./models/Bid');
 const { ensureDefaultCategories } = require('./controllers/categoryController');
 
 const PASSWORD = 'Demo@123456';
+const AUCTION_DURATION_MS = 5 * 24 * 60 * 60 * 1000; // Mỗi phiên đấu giá kéo dài 5 ngày
 
 const products = [
   {
@@ -21,7 +22,7 @@ const products = [
     image: 'camera1.jpg',
   },
   {
-    name: 'Đàn guitar acoustic Yamaha FG-180',
+    name: 'Đàn guitar acoustic Yamaha FG-331',
     description: 'Guitar acoustic Nhật Bản sản xuất thập niên 1970, âm thanh ấm và vang. Mặt gỗ nguyên khối, cần đàn thẳng, đã thay dây mới. Tặng kèm bao đàn.',
     categorySlug: 'nhac-cu',
     startingPrice: 1200000,
@@ -66,8 +67,8 @@ const products = [
     image: 'phone1.jpg',
   },
   {
-    name: 'Bộ sách văn học Việt Nam (12 cuốn)',
-    description: 'Tuyển tập văn học Việt Nam gồm 12 cuốn bìa cứng, giấy còn trắng, không rách. Gồm các tác phẩm của Nam Cao, Nguyễn Du, Xuân Diệu và nhiều tác giả khác.',
+    name: 'Bộ sách văn học cổ điển (12 cuốn)',
+    description: 'Tuyển tập 12 cuốn sách văn học cổ điển bìa cứng, giấy còn trắng, không rách. Bộ sách phù hợp trưng bày, sưu tầm hoặc làm quà tặng.',
     categorySlug: 'sach-van-phong',
     startingPrice: 250000,
     marketPrice: 600000,
@@ -76,7 +77,7 @@ const products = [
   },
   {
     name: 'Ghế gỗ sồi Bắc Âu',
-    description: 'Ghế ăn gỗ sồi tự nhiên phong cách Bắc Âu, đệm vải xám. Kích thước 45x50x80cm, chắc chắn, phù hợp phòng ăn hoặc quán cà phê.',
+    description: 'Ghế ăn gỗ sồi tự nhiên phong cách Bắc Âu, lưng tựa cong tối giản. Kích thước 45x50x80cm, chắc chắn, phù hợp phòng ăn hoặc quán cà phê.',
     categorySlug: 'noi-that',
     startingPrice: 450000,
     marketPrice: 900000,
@@ -100,6 +101,69 @@ const products = [
     marketPrice: 800000,
     bidStep: 20000,
     image: 'lamp1.jpg',
+  },
+  {
+    name: 'Máy ảnh Canon EOS 6D full-frame kèm lens 24-105mm',
+    description: 'Thân máy Canon EOS 6D full-frame, cảm biến 20.2MP, kèm lens zoom 24-105mm, pin và dây đeo. Máy hoạt động ổn định, cảm biến sạch, ngoại hình còn tốt. Phù hợp chụp chân dung, phong cảnh và du lịch.',
+    categorySlug: 'may-anh',
+    startingPrice: 6500000,
+    marketPrice: 9800000,
+    bidStep: 200000,
+    image: 'canon-dslr.jpg',
+  },
+  {
+    name: 'Đồng hồ quả lắc cổ phong cách châu Âu',
+    description: 'Đồng hồ quả lắc gỗ cổ dạng tủ đứng, mặt số vàng đồng, chuông điểm giờ. Đã được lau dầu và cân chỉnh, chạy giờ ổn định. Món đồ trang trí phù hợp không gian cổ điển hoặc bộ sưu tập.',
+    categorySlug: 'dong-ho',
+    startingPrice: 12000000,
+    marketPrice: 19500000,
+    bidStep: 500000,
+    image: 'antique-clock.jpg',
+  },
+  {
+    name: 'Tranh tĩnh vật sò biển khung gỗ cổ',
+    description: 'Tranh tĩnh vật vẽ sò biển trên nền xanh đen, khung gỗ cổ nguyên bản. Kích thước khoảng 90x60cm, màu sắc hài hòa, phù hợp treo phòng khách hoặc không gian sưu tầm.',
+    categorySlug: 'do-suu-tam',
+    startingPrice: 1800000,
+    marketPrice: 3200000,
+    bidStep: 100000,
+    image: 'shell-painting.jpg',
+  },
+  {
+    name: 'Xe đạp cổ Pháp gắn radio vintage',
+    description: 'Xe đạp cổ phong cách Pháp, khung thép nguyên bản, yên da, đèn pha và radio vintage gắn trên khung. Xe đã được bảo dưỡng, có thể đi lại nhẹ nhàng. Phù hợp trưng bày quán cà phê hoặc sưu tầm.',
+    categorySlug: 'xe-co',
+    startingPrice: 2200000,
+    marketPrice: 4000000,
+    bidStep: 100000,
+    image: 'vintage-bicycle.jpg',
+  },
+  {
+    name: 'Cây mai vàng bonsai dáng thế cổ',
+    description: 'Cây mai vàng bonsai dáng thế uốn lượn, chậu gốm xanh trang trí. Cây khỏe, tán đều, hoa vàng rực. Phù hợp chưng Tết hoặc trang trí sân vườn, ban công.',
+    categorySlug: 'do-suu-tam',
+    startingPrice: 3500000,
+    marketPrice: 6500000,
+    bidStep: 200000,
+    image: 'apricot-bonsai.jpg',
+  },
+  {
+    name: 'Xe ô tô cổ Oldsmobile Curved Dash 1901',
+    description: 'Xe ô tô cổ Oldsmobile Curved Dash 1901, thân xe sơn đen, bánh nan hoa, ghế da và đèn đồng nguyên bản. Xe thuộc bộ sưu tập tư nhân, phù hợp trưng bày hoặc làm điểm nhấn không gian retro.',
+    categorySlug: 'xe-co',
+    startingPrice: 95000000,
+    marketPrice: 150000000,
+    bidStep: 2000000,
+    image: 'antique-car.jpg',
+  },
+  {
+    name: 'Tượng Phật Di Lặc gỗ mỹ nghệ',
+    description: 'Tượng Phật Di Lặc chạm khắc gỗ mỹ nghệ, chi tiết tinh xảo, màu gỗ tự nhiên. Kích thước lớn, phù hợp trưng bày phòng khách, phòng thờ hoặc làm quà tặng.',
+    categorySlug: 'do-suu-tam',
+    startingPrice: 4200000,
+    marketPrice: 7500000,
+    bidStep: 200000,
+    image: 'buddha-statue.jpg',
   },
 ];
 
@@ -172,7 +236,7 @@ async function main() {
       currentPrice: p.startingPrice,
       marketPrice: p.marketPrice,
       bidStep: p.bidStep,
-      endTime: new Date(now + (i + 1) * 6 * 60 * 60 * 1000),
+      endTime: new Date(now + AUCTION_DURATION_MS),
       sellerId: seller._id,
       status: 'active',
     });
