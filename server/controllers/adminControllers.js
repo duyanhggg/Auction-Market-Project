@@ -25,11 +25,12 @@ const getDashboardStats = async (req, res, next) => {
       Bid.countDocuments(),
       Product.aggregate([
         { $match: { status: 'sold' } },
-        { $group: { _id: null, totalRevenue: { $sum: '$currentPrice' } } },
+        { $group: { _id: null, totalSoldValue: { $sum: '$currentPrice' } } },
       ]),
     ]);
 
-    const totalRevenue = soldRevenueAgg[0]?.totalRevenue || 0;
+    // Tổng giá trị các sản phẩm đã chốt, chưa phải doanh thu thực thu vì chưa có thanh toán.
+    const totalSoldValue = soldRevenueAgg[0]?.totalSoldValue || 0;
 
     res.status(200).json({
       success: true,
@@ -41,7 +42,7 @@ const getDashboardStats = async (req, res, next) => {
         soldProducts,
         expiredProducts,
         totalBids,
-        totalRevenue,
+        totalSoldValue,
       },
     });
   } catch (error) {
